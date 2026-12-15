@@ -12,7 +12,9 @@ database_id   = "4f1bf013-7023-4281-b04a-9e08dcfc0a5f"
 # Tuesday and Friday at 9:00 UTC = 4:00 AM EST / 5:00 AM EDT
 # Sunday-Friday at 14:00 UTC = 9:00 AM EST / 10:00 AM EDT: Messages follow-up
 # reminders. Skips Saturday (Sabbath); one due then goes out Sunday.
-crons = ["0 9 * * 3,6", "0 14 * * 1-6"]
+# Every hour at :30: Professional Enrichment Sheet pull. The Pages app
+# decides whether enough time has passed (Treasury's interval setting).
+crons = ["0 9 * * 3,6", "0 14 * * 1-6", "30 * * * *"]
 
 # Secrets to set via: wrangler secret put <NAME>
 #   EADVENTIST_USER

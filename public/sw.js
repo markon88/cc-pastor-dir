@@ -1,6 +1,6 @@
 // Bump CACHE_NAME with every app version bump — changing this string is what
 // tells the browser a new service worker exists and triggers an update install.
-const CACHE_NAME = 'pastor-dir-v10.18.0';
+const CACHE_NAME = 'pastor-dir-v10.19.0';
 const ASSETS = [
   '/',
   '/index.html',
@@ -26,6 +26,7 @@ const ASSETS = [
   '/js/welcome.js',
   '/js/sundown.js',
   '/js/messages.js',
+  '/js/enrichment.js',
   '/manifest.json',
 ];
 

@@ -218,3 +218,48 @@ CREATE TABLE IF NOT EXISTS message_recipients (
   marked_by     TEXT,               -- who ticked them off, for 'manual'
   PRIMARY KEY (campaign_id, email)
 );
+
+-- Professional Enrichment (see migrations/026_enrichment.sql)
+CREATE TABLE IF NOT EXISTS enrichment_treasury_users (
+  email      TEXT PRIMARY KEY,
+  granted_by TEXT,
+  granted_at TEXT DEFAULT (datetime('now')),
+  revoked_at TEXT
+);
+
+CREATE TABLE IF NOT EXISTS enrichment_rows (
+  row_number         INTEGER PRIMARY KEY,
+  sheet_name         TEXT NOT NULL,
+  name_key           TEXT NOT NULL,
+  sheet_email        TEXT,
+  sheet_eadventist_id TEXT,
+  match_email        TEXT,
+  pastor_id          TEXT,
+  match_method       TEXT,
+  match_problem      TEXT,
+  max_balance_cents  INTEGER,
+  year_ceu_completed TEXT,
+  years_json         TEXT NOT NULL,
+  extra_json         TEXT,
+  synced_at          TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_enrichment_rows_email ON enrichment_rows(match_email);
+
+CREATE TABLE IF NOT EXISTS enrichment_links (
+  name_key  TEXT PRIMARY KEY,
+  email     TEXT NOT NULL,
+  linked_by TEXT,
+  linked_at TEXT DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS enrichment_sync_runs (
+  id            INTEGER PRIMARY KEY AUTOINCREMENT,
+  started_at    TEXT DEFAULT (datetime('now')),
+  source        TEXT,
+  trigger_type  TEXT,
+  status        TEXT NOT NULL,
+  row_count     INTEGER,
+  matched_count INTEGER,
+  error         TEXT,
+  run_by        TEXT
+);

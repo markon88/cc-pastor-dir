@@ -1238,3 +1238,32 @@ html, body {
 .msg-row-btn { width: auto; padding: 6px 12px; font-size: 13px; }
 .msg-edit-row { display: block; }
 .msg-edit-form { display: flex; flex-direction: column; gap: 8px; }
+
+/* ── Professional Enrichment ─────────────────────────────────────────────── */
+.enr-balance-label { font-size: 13px; font-weight: 600; color: var(--text-sub); text-transform: uppercase; letter-spacing: 0.04em; }
+.enr-balance { font-size: 36px; font-weight: 700; color: var(--primary); line-height: 1.1; }
+.enr-facts { display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
+.enr-fact-label { display: inline-block; min-width: 92px; color: var(--text-sub); font-weight: 600; }
+.enr-note { color: #9a6b00; }
+.enr-rules { white-space: pre-wrap; font-size: 14px; line-height: 1.5; color: var(--text); }
+.enr-pill {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+  background: var(--border);
+  color: var(--text-sub);
+}
+.enr-pill-ok { background: #eafaf1; color: #1e8449; }
+.enr-pill-warn { background: #fdecea; color: var(--red); }
+.enr-pill-cap { background: var(--amber-bg); color: #9a6b00; }
+.enr-row { cursor: pointer; }
+.enr-row-detail { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.enr-row-detail.hidden { display: none; }
+.enr-table { border-collapse: collapse; font-size: 14px; }
+.enr-table th, .enr-table td { text-align: left; padding: 3px 14px 3px 0; }
+.enr-table th { color: var(--text-sub); font-weight: 600; }
+.enr-inline-form { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
+.enr-inline-form .search-input { flex: 1; margin: 0; }
+.enr-inline-error { color: var(--red); font-size: 13px; }

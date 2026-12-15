@@ -19,6 +19,12 @@ bucket_name = "<YOUR_PASTOR_PHOTOS_BUCKET>"
 # Set GOOGLE_CLIENT_ID here (non-secret). Secrets go via: wrangler secret put
 # GOOGLE_CLIENT_SECRET, JWT_SECRET, ADMIN_EMAILS, RESEND_API_KEY
 GOOGLE_CLIENT_ID = "<YOUR_GOOGLE_CLIENT_ID>"
+# Professional Enrichment. ENRICHMENT_SHEET_SA_KEY (service-account JSON) is a
+# secret. For local dev without Sheet access, set ENRICHMENT_USE_SAMPLE = "1"
+# to read the made-up sample in functions/_lib/enrichment-sample.js.
+# ENRICHMENT_OWNER_EMAILS = "treasurer@example.org"
+# ENRICHMENT_SHEET_ID     = "<SPREADSHEET_ID_FROM_URL>"
+# ENRICHMENT_USE_SAMPLE   = "1"
 
 # Copy this file to wrangler.toml (gitignored) and fill in real values for
 # local dev. Production/preview bindings are managed in the Cloudflare

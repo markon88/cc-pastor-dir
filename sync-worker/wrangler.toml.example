@@ -10,7 +10,7 @@ database_id   = "<YOUR_D1_DATABASE_ID>"
 
 [triggers]
 # Tuesday and Friday at 9:00 UTC = 4:00 AM EST / 5:00 AM EDT
-crons = ["0 9 * * 3,6"]
+crons = ["0 9 * * 3,6", "0 14 * * 1-6", "30 * * * *"]
 
 # Secrets to set via: wrangler secret put <NAME>
 #   EADVENTIST_USER

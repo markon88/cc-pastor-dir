@@ -11,6 +11,7 @@ import { renderMyAmaScheduleView } from './myamaschedule.js';
 import { setupFeedbackModal } from './feedback.js';
 import { renderAdminView } from './admin.js';
 import { renderMessagesView } from './messages.js';
+import { renderMyEnrichmentView, renderTreasuryView } from './enrichment.js';
 import { checkAmaBanner, initSchedule } from './ama-meetings.js';
 import { initDisaster, checkDisasterActive, renderDisasterView, maybeShowSelfReportPrompt } from './disaster.js';
 import { showTour, buildOnboardingSteps } from './welcome.js';
@@ -53,6 +54,12 @@ async function init() {
   }
   if (currentUser.messagesRole) {
     document.querySelector('[data-tab="messages"]').style.display = 'flex';
+  }
+  if (currentUser.treasuryRole) {
+    document.querySelector('[data-tab="treasury"]').style.display = 'flex';
+  }
+  if (currentUser.hasEnrichment) {
+    document.querySelector('[data-menu-tab="myenrichment"]').style.display = '';
   }
   await refreshVolunteersTab();
 
@@ -354,6 +361,10 @@ function renderTab(tab) {
     renderDisasterView(mainContent);
   } else if (tab === 'messages') {
     renderMessagesView(mainContent, currentUser.messagesRole);
+  } else if (tab === 'myenrichment') {
+    renderMyEnrichmentView(mainContent);
+  } else if (tab === 'treasury') {
+    renderTreasuryView(mainContent, currentUser.treasuryRole);
   }
 }
 

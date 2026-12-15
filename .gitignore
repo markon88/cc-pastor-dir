@@ -11,3 +11,7 @@ pastor-photos/
 Email/
 Presentation/
 dev-files/
+
+# Spreadsheets (e.g. Treasury data copies) never belong in the repo
+*.xlsx
+*.xls

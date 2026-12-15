@@ -5,6 +5,8 @@ import { getLastSync, setLastSync, logSync, bumpDataVersion } from './db.js';
 
 // Must match the second cron in wrangler.toml.
 const REMINDER_CRON = '0 14 * * 1-6';
+// Must match the third cron in wrangler.toml.
+const ENRICHMENT_CRON = '30 * * * *';
 
 // The Pages app holds the Resend key and email template, so it does the work.
 async function triggerMessageReminders(env) {
@@ -15,11 +17,22 @@ async function triggerMessageReminders(env) {
   console.log(`Message reminders: ${res.status} ${await res.text()}`);
 }
 
+// The Pages app holds the Sheet credentials and checks the interval.
+async function triggerEnrichmentSync(env) {
+  const res = await fetch('https://cc-pastor-dir.churchtoolbox.app/api/cron/enrichment-sync', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${env.CRON_SECRET}` },
+  });
+  console.log(`Enrichment sync: ${res.status} ${await res.text()}`);
+}
+
 export default {
-  // Crons: sync Tue & Fri at 9:00 UTC (4 AM EST / 5 AM EDT); reminders daily.
+  // Crons: sync Tue & Fri at 9:00 UTC (4 AM EST / 5 AM EDT); reminders daily;
+  // enrichment Sheet check hourly.
   async scheduled(event, env, ctx) {
     // Every cron lands here, so tell them apart or the sync would run daily.
     if (event.cron === REMINDER_CRON) ctx.waitUntil(triggerMessageReminders(env));
+    else if (event.cron === ENRICHMENT_CRON) ctx.waitUntil(triggerEnrichmentSync(env));
     else ctx.waitUntil(runSync(env, false));
   },
 
