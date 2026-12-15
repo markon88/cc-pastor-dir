@@ -124,15 +124,16 @@ export async function getOwnRows(email, db) {
 
 // ── Parsing ──────────────────────────────────────────────────────────────────
 
-// " $ 783.27 " → 78327 · " $ - " / "-" → 0 · "(12.00)" → -1200 · "" → null
+// " $ 783.27 " → 78327 · " $ - " / "-" → 0 · "$ (12.00)" / "(12.00)" /
+// "-$12.00" / "$-12.00" → -1200 · "" → null. Accounting format puts the
+// parentheses after the dollar sign, so strip symbols before looking for them.
 export function parseCurrencyCents(raw) {
   if (raw === null || raw === undefined) return null;
   if (typeof raw === 'number') return Math.round(raw * 100);
-  let s = String(raw).trim();
+  let s = String(raw).replace(/[$,\s\u00a0]/g, '').replace(/[\u2212\u2013]/g, '-');
   if (!s) return null;
   let negative = false;
   if (/^\(.*\)$/.test(s)) { negative = true; s = s.slice(1, -1); }
-  s = s.replace(/[$,\s]/g, '');
   if (s.startsWith('-')) {
     if (s === '-' || s === '--') return 0;   // accounting format shows zero as a dash
     negative = !negative;
