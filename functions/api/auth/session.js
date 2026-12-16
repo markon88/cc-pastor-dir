@@ -1,6 +1,7 @@
 import { getSessionFromRequest, signJWT, isAdmin, isStandingDisasterAdmin, sessionCookieHeader } from '../../_lib/auth.js';
 import { getMessagesRole } from '../../_lib/messages.js';
-import { getTreasuryRole, getOwnRows, canSeeOwn } from '../../_lib/enrichment.js';
+import { getTreasuryRole, canSeeOwn } from '../../_lib/enrichment.js';
+import { hasOwnRecord } from '../../_lib/enrichment-record.js';
 
 function detectPlatform(ua) {
   if (!ua) return null;
@@ -65,11 +66,11 @@ export async function onRequestGet({ request, env }) {
     isAdmin:        isAdmin(user.email, env),
     isDisasterAdmin: env.DB ? await isStandingDisasterAdmin(user.email, env.DB) : false,
     messagesRole:   await getMessagesRole(user.email, env).catch(() => null),
-    // Professional Enrichment: shown to Treasury, and to people with a row of
-    // their own once Treasury switches it on. Admins get nothing from being admins.
+    // Professional Enrichment: shown to Treasury, and to people with a record
+    // of their own once Treasury switches it on. Admins get nothing from being admins.
     treasuryRole:   await getTreasuryRole(user.email, env).catch(() => null),
     hasEnrichment:  env.DB
-      ? await canSeeOwn(user.email, env).then(ok => ok && getOwnRows(user.email, env.DB)).then(r => !!r && r.length > 0).catch(() => false)
+      ? await canSeeOwn(user.email, env).then(ok => ok && hasOwnRecord(user.email, env.DB)).catch(() => false)
       : false,
     directoryEmail: mapping?.directory_email ?? null,
     seenAnnouncements: (seenRows?.results ?? []).map(r => r.announcement_id),

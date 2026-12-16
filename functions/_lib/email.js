@@ -3,7 +3,7 @@
 // (verified in Resend) by default, or override via RESEND_FROM. Used for
 // disaster-response coordination notifications and "Report an Issue" alerts
 // — see renderEmail() below for the shared template.
-export async function sendEmail(env, { to, subject, html, text }) {
+export async function sendEmail(env, { to, subject, html, text, attachments }) {
   if (!env.RESEND_API_KEY) throw new Error('RESEND_API_KEY not configured');
   const recipients = Array.isArray(to) ? to : String(to).split(',').map(e => e.trim()).filter(Boolean);
   if (!recipients.length) return;
@@ -20,6 +20,7 @@ export async function sendEmail(env, { to, subject, html, text }) {
       subject,
       ...(html ? { html } : {}),
       ...(text ? { text } : {}),
+      ...(attachments?.length ? { attachments } : {}),   // [{ filename, content: base64 }]
     }),
   });
 

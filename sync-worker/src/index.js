@@ -17,18 +17,19 @@ async function triggerMessageReminders(env) {
   console.log(`Message reminders: ${res.status} ${await res.text()}`);
 }
 
-// The Pages app holds the Sheet credentials and checks the interval.
+// The Pages app builds and emails the monthly backup when one is due. The URL
+// is from when this pulled Treasury's Sheet.
 async function triggerEnrichmentSync(env) {
   const res = await fetch('https://cc-pastor-dir.churchtoolbox.app/api/cron/enrichment-sync', {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.CRON_SECRET}` },
   });
-  console.log(`Enrichment sync: ${res.status} ${await res.text()}`);
+  console.log(`Enrichment backup: ${res.status} ${await res.text()}`);
 }
 
 export default {
   // Crons: sync Tue & Fri at 9:00 UTC (4 AM EST / 5 AM EDT); reminders daily;
-  // enrichment Sheet check hourly.
+  // enrichment backup check hourly.
   async scheduled(event, env, ctx) {
     // Every cron lands here, so tell them apart or the sync would run daily.
     if (event.cron === REMINDER_CRON) ctx.waitUntil(triggerMessageReminders(env));

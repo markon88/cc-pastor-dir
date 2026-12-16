@@ -241,7 +241,8 @@ CREATE TABLE IF NOT EXISTS enrichment_rows (
   year_ceu_completed TEXT,
   years_json         TEXT NOT NULL,
   extra_json         TEXT,
-  synced_at          TEXT NOT NULL
+  synced_at          TEXT NOT NULL,
+  office_worker      INTEGER
 );
 CREATE INDEX IF NOT EXISTS idx_enrichment_rows_email ON enrichment_rows(match_email);
 
@@ -264,37 +265,72 @@ CREATE TABLE IF NOT EXISTS enrichment_sync_runs (
   run_by        TEXT
 );
 
--- Professional Enrichment trial editor (see migrations/027_enrichment_trial.sql)
-CREATE TABLE IF NOT EXISTS enrichment_trial_people (
+-- Professional Enrichment record (see migrations/028_enrichment_record.sql)
+CREATE TABLE IF NOT EXISTS enrichment_people (
   id            INTEGER PRIMARY KEY AUTOINCREMENT,
   name          TEXT NOT NULL,
-  email         TEXT,
-  opening_cents INTEGER NOT NULL DEFAULT 0   -- balance at the end of 2026; can be negative
+  email         TEXT,                        -- lowercased sign-in/directory email
+  opening_cents INTEGER NOT NULL DEFAULT 0,  -- 2026 starting balance; can be negative
+  created_at    TEXT DEFAULT (datetime('now'))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_enrichment_people_email ON enrichment_people(email) WHERE email IS NOT NULL;
+
+-- Who needs CEUs, from a year on. No row = required (pastors). Office workers
+-- get required = 0. Dated so a change of job never rewrites earlier years.
+CREATE TABLE IF NOT EXISTS enrichment_ceu_rules (
+  person_id INTEGER NOT NULL,
+  from_year INTEGER NOT NULL,
+  required  INTEGER NOT NULL,
+  PRIMARY KEY (person_id, from_year)
 );
 
-CREATE TABLE IF NOT EXISTS enrichment_trial_ceus (
+-- A row = Treasury confirmed that year's CEUs. No partials, no banking.
+CREATE TABLE IF NOT EXISTS enrichment_ceus (
   person_id INTEGER NOT NULL,
   year      INTEGER NOT NULL,
-  ceus      INTEGER NOT NULL,
+  marked_by TEXT,
+  marked_at TEXT DEFAULT (datetime('now')),
   PRIMARY KEY (person_id, year)
 );
 
 -- Spending is never deleted, only voided, so the history stays whole.
-CREATE TABLE IF NOT EXISTS enrichment_trial_spending (
+CREATE TABLE IF NOT EXISTS enrichment_spending (
   id           INTEGER PRIMARY KEY AUTOINCREMENT,
   person_id    INTEGER NOT NULL,
   spent_on     TEXT NOT NULL,                -- YYYY-MM-DD; its year is the fund year
   amount_cents INTEGER NOT NULL,
-  note         TEXT,
+  note         TEXT NOT NULL,
   entered_by   TEXT,
+  entered_at   TEXT DEFAULT (datetime('now')),
   voided_by    TEXT,
   voided_at    TEXT
 );
+CREATE INDEX IF NOT EXISTS idx_enrichment_spending_person ON enrichment_spending(person_id, spent_on);
 
-CREATE TABLE IF NOT EXISTS enrichment_trial_log (
+-- The yearly accrual, by the year it takes effect.
+CREATE TABLE IF NOT EXISTS enrichment_accruals (
+  from_year    INTEGER PRIMARY KEY,
+  amount_cents INTEGER NOT NULL,
+  set_by       TEXT,
+  set_at       TEXT DEFAULT (datetime('now'))
+);
+INSERT OR IGNORE INTO enrichment_accruals (from_year, amount_cents) VALUES (0, 50000), (2027, 65000);
+
+CREATE TABLE IF NOT EXISTS enrichment_log (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
-  person_id INTEGER,                         -- null = the whole trial (start, rules)
+  person_id INTEGER,                         -- null = everyone (load, accruals)
   action    TEXT NOT NULL,
   by_email  TEXT,
   at        TEXT DEFAULT (datetime('now'))
+);
+
+-- month is set only for the scheduled monthly backup, so each goes out once.
+CREATE TABLE IF NOT EXISTS enrichment_backups (
+  id       INTEGER PRIMARY KEY AUTOINCREMENT,
+  month    TEXT UNIQUE,                      -- YYYY-MM
+  sent_to  TEXT,
+  status   TEXT NOT NULL,                    -- 'sending' | 'sent' | 'failed'
+  error    TEXT,
+  by_email TEXT,
+  at       TEXT DEFAULT (datetime('now'))
 );

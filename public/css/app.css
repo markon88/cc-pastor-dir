@@ -1268,7 +1268,7 @@ html, body {
 .enr-inline-form .search-input { flex: 1; margin: 0; }
 .enr-inline-error { color: var(--red); font-size: 13px; }
 
-/* Trial editor */
+/* Enrichment record */
 .enrt-banner { background: var(--amber-bg); border: 1px solid var(--amber); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
 .enrt-year { display: flex; align-items: center; gap: 10px; font-weight: 600; }
 .enrt-year .search-input { width: auto; min-width: 110px; }
@@ -1286,9 +1286,7 @@ html, body {
 }
 .enrt-toast.show { opacity: 1; visibility: visible; }
 
-.enrt-panels { display: flex; flex-direction: column; gap: 24px; }
-
-/* Trial editor, spreadsheet view. On a large screen it takes the full width. */
+/* Enrichment record, spreadsheet view. On a large screen it takes the full width. */
 .enrt-grid-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
 .enrt-grid { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
 .enrt-grid th, .enrt-grid td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: right; white-space: nowrap; background: var(--surface); }
@@ -1302,7 +1300,6 @@ html, body {
 @media (min-width: 900px) {
   #app:has(.enrt-grid) { max-width: none; }
   .enrt-grid tbody th button { max-width: 320px; }
-    .support-body:has(.enrt-grid) .enrt-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
   .support-body:has(.enrt-grid) .enrt-btns { display: flex; gap: 10px; }
   .support-body:has(.enrt-grid) .enrt-btns .support-btn { width: auto; margin-top: 0; }
 }
@@ -1316,7 +1313,7 @@ html, body {
 .enrt-entry .enr-inline-error { flex-basis: 100%; }
 .enrt-entry .enr-inline-error:empty { display: none; }
 
-/* Trial editor, checkbook register */
+/* Enrichment record, checkbook register */
 .enrt-register { width: 100%; border-collapse: collapse; font-size: 14px; }
 .enrt-register th, .enrt-register td { padding: 8px 8px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
 .enrt-register th { color: var(--text-sub); font-weight: 600; font-size: 13px; }
@@ -1328,8 +1325,33 @@ html, body {
 .enrt-void .enrt-what, .enrt-void .enrt-num { text-decoration: line-through; color: var(--text-sub); }
 .enrt-void-btn { font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; padding: 4px 6px; margin: -4px 0; cursor: pointer; text-decoration: underline; }
 
-/* Trial editor, preview of the pastor's page */
+/* Enrichment record, preview of the pastor's page */
 .enrt-preview { display: flex; flex-direction: column; gap: 24px; border: 2px dashed var(--border); border-radius: 12px; padding: 16px; }
 .enrt-grid .enrt-check { text-align: center; }
+.enrt-grid td.enrt-na { color: var(--text-sub); text-align: center; }
 .enrt-check label { display: flex; justify-content: center; padding: 8px; cursor: pointer; }
 .enrt-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
+.enrt-tick { display: flex; align-items: center; gap: 10px; padding: 6px 0; font-size: 15px; cursor: pointer; }
+.enrt-tick input { width: 20px; height: 20px; margin: 0; flex: none; accent-color: var(--primary); }
+
+/* Enrichment, CEU check-off */
+.enrt-ceu-row { display: flex; align-items: center; gap: 14px; cursor: pointer; }
+.enrt-ceu-row input { width: 26px; height: 26px; margin: 0; flex: none; accent-color: var(--primary); cursor: pointer; }
+.enrt-ceu-row .item-name, .enrt-ceu-row .item-sub { display: block; overflow-wrap: anywhere; }
+
+/* Enrichment, flow chart */
+.enrf { display: flex; flex-direction: column; align-items: center; max-width: 640px; margin: 0 auto; width: 100%; font-size: 14px; line-height: 1.4; }
+.enrf-box { width: 100%; max-width: 400px; padding: 10px 12px; border: 1.5px solid var(--border); border-radius: 8px; background: var(--surface); text-align: center; }
+.enrf-box + .enrf-box { margin-top: 8px; }
+.enrf-box small { color: var(--text-sub); }
+.enrf-start { background: var(--primary); border-color: var(--primary); color: #fff; }
+.enrf-ask { background: var(--amber-bg); border-color: var(--amber); border-radius: 22px; }
+.enrf-good { border-color: #1e8449; background: #eafaf1; color: #145a32; }
+.enrf-bad { border-color: var(--red); background: #fdecea; color: #78281f; }
+.enrf-arrow { color: var(--text-sub); font-size: 18px; line-height: 1.5; text-align: center; }
+.enrf-split { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; width: 100%; margin-top: 8px; }
+.enrf-side { display: flex; flex-direction: column; align-items: center; min-width: 0; }
+.enrf-answer { font-weight: 700; text-align: center; }
+.enrf-tables { display: flex; flex-wrap: wrap; gap: 20px 40px; }
+.enrt-check-list { font-size: 14px; line-height: 1.5; }
+.enrt-check-list summary { cursor: pointer; }
