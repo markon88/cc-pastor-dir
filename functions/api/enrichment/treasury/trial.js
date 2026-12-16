@@ -1,6 +1,6 @@
 import { json, parseCsv, parseCurrencyCents, parseForAppTab } from '../../../_lib/enrichment.js';
 import { SAMPLE_FOR_APP_CSV } from '../../../_lib/enrichment-sample.js';
-import { trialState, putTrialRules, CEUS_NEEDED, FIRST_YEAR, LAST_YEAR } from '../../../_lib/enrichment-trial.js';
+import { trialState, putTrialRules, CEUS_NEEDED, CEU_YEAR, FIRST_YEAR, LAST_YEAR } from '../../../_lib/enrichment-trial.js';
 
 // Trial editor (sandbox; see functions/_lib/enrichment-trial.js). Treasury-only
 // through this folder's _middleware.js.
@@ -10,6 +10,8 @@ const EMAIL_RE = /^[^\s@,;<>"]+@[^\s@,;<>"]+\.[^\s@,;<>"]+$/;
 const MAX_CENTS = 10_000_000;
 const usd = cents => `${cents < 0 ? '-' : ''}$${(Math.abs(cents) / 100).toFixed(2)}`;
 const validYear = y => Number.isInteger(y) && y >= FIRST_YEAR && y <= LAST_YEAR;
+
+const validCeuYear = y => validYear(y) && y >= CEU_YEAR;
 
 class Invalid extends Error {}
 
@@ -83,7 +85,7 @@ const ACTIONS = {
       stmts.push(db.prepare('INSERT INTO enrichment_trial_people (id, name, email, opening_cents) VALUES (?, ?, ?, ?)')
         .bind(id, r.name, r.email ?? null, r.years['2026']?.balance ?? 0));
       for (const [year, y] of Object.entries(r.years)) {
-        if (y.ceu === true && validYear(Number(year))) {
+        if (y.ceu === true && validCeuYear(Number(year))) {
           stmts.push(db.prepare('INSERT INTO enrichment_trial_ceus (person_id, year, ceus) VALUES (?, ?, ?)').bind(id, Number(year), CEUS_NEEDED));
         }
       }
@@ -123,7 +125,7 @@ const ACTIONS = {
 
   async ceus(db, { id, year, ceus }, by) {
     const p = await person(db, id);
-    if (!validYear(year)) throw new Invalid('That year is outside the trial');
+    if (!validCeuYear(year)) throw new Invalid(`CEUs count from ${CEU_YEAR} to ${LAST_YEAR}`);
     if (!Number.isInteger(ceus) || ceus < 0 || ceus > CEUS_NEEDED) throw new Invalid(`CEUs must be 0 to ${CEUS_NEEDED}`);
     const old = await db.prepare('SELECT ceus FROM enrichment_trial_ceus WHERE person_id = ? AND year = ?').bind(p.id, year).first();
     if ((old?.ceus ?? 0) === ceus) return;
@@ -140,29 +142,11 @@ const ACTIONS = {
     const c = cents(amount, 'The amount');
     if (c <= 0) throw new Invalid('The amount must be more than zero');
     const t = String(note ?? '').trim().slice(0, 300);
+    if (!t) throw new Invalid('Enter what it was for');
     await db.batch([
       db.prepare('INSERT INTO enrichment_trial_spending (person_id, spent_on, amount_cents, note, entered_by) VALUES (?, ?, ?, ?, ?)')
-        .bind(p.id, d, c, t || null, by),
-      logStmt(db, p.id, `Spent ${usd(c)} on ${d}${t ? `: ${t}` : ''}`, by),
-    ]);
-  },
-
-  // Spreadsheet view: a new total for the year. The difference is recorded as
-  // its own entry (negative when the total went down) so the history stays
-  // whole. `was` is the total the user was looking at.
-  async spentTotal(db, { id, date, total, was }, by) {
-    const p = await person(db, id);
-    const d = validDate(date);
-    const year = d.slice(0, 4);
-    const c = String(total ?? '').trim() === '' ? 0 : cents(total, 'Spent');
-    if (c < 0) throw new Invalid('Spent can\'t be less than zero');
-    const now = await yearSpent(db, p.id, year);
-    if (now !== was) throw new Invalid(`someone else just changed it to ${usd(now)}`);
-    if (c === now) return;
-    await db.batch([
-      db.prepare('INSERT INTO enrichment_trial_spending (person_id, spent_on, amount_cents, note, entered_by) VALUES (?, ?, ?, ?, ?)')
-        .bind(p.id, d, c - now, c > now ? 'Spreadsheet entry' : 'Spreadsheet correction', by),
-      logStmt(db, p.id, `${year} spent ${usd(now)} → ${usd(c)}`, by),
+        .bind(p.id, d, c, t, by),
+      logStmt(db, p.id, `Spent ${usd(c)} on ${d}: ${t}`, by),
     ]);
   },
 

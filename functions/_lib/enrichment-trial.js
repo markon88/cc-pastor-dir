@@ -6,18 +6,21 @@
 //   • 2 CEUs in a year add that year's benefit ($500 through 2026, $650 after).
 //   • What carries into a year is capped at the previous four years' benefits
 //     (2027 $2,000 · 2028 $2,150 · … · 2031 on $2,600). The excess is lost.
+//   • 2026 begins from the balance Treasury already has, which includes that
+//     year's accrual and spending so far. Only new spending comes off it.
 //   • The most anyone can hold during a year is that cap plus the year's benefit.
 
 import { putSetting } from './enrichment.js';
 
-export const FIRST_YEAR = 2027;
+export const FIRST_YEAR = 2026;
+export const CEU_YEAR = 2027;      // first year CEUs add a benefit and the cap applies
 export const LAST_YEAR = 2032;
 export const CEUS_NEEDED = 2;
 const BENEFIT_THROUGH_2026 = 50000;
 const RULES_KEY = 'enrichment_trial_rules';
 export const DEFAULT_RULES = { benefitCents: 65000, capYears: 4 };
 
-const benefitFor = (year, rules) => (year < FIRST_YEAR ? BENEFIT_THROUGH_2026 : rules.benefitCents);
+const benefitFor = (year, rules) => (year < CEU_YEAR ? BENEFIT_THROUGH_2026 : rules.benefitCents);
 
 export function carryCap(year, rules) {
   let sum = 0;
@@ -29,8 +32,10 @@ export function carryCap(year, rules) {
 // → { 2027: { carriedIn, lost, added, spent, balance, cap, ceus }, … }
 export function computeYears(openingCents, ceus, spent, rules) {
   const out = {};
-  let prev = openingCents;
-  for (let year = FIRST_YEAR; year <= LAST_YEAR; year++) {
+  const used2026 = spent[FIRST_YEAR] ?? 0;
+  let prev = openingCents - used2026;
+  out[FIRST_YEAR] = { carriedIn: openingCents, lost: 0, added: 0, spent: used2026, balance: prev, cap: null, ceus: null };
+  for (let year = CEU_YEAR; year <= LAST_YEAR; year++) {
     const cap = carryCap(year, rules);
     const carriedIn = Math.min(prev, cap);      // a negative balance carries in full
     const n = ceus[year] ?? 0;
@@ -70,6 +75,7 @@ export async function trialState(db) {
   }
   return {
     firstYear: FIRST_YEAR,
+    ceuYear: CEU_YEAR,
     lastYear: LAST_YEAR,
     ceusNeeded: CEUS_NEEDED,
     rules,
