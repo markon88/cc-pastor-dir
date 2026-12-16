@@ -2,13 +2,16 @@
 // by Treasury in a Google Sheet (see functions/_lib/enrichment.js).
 //
 //   renderMyEnrichmentView  → profile menu "My Enrichment": your own row only
-//   renderTreasuryView      → Treasury tab: All · Sync · Access
+//   renderTreasuryView      → Treasury tab: All · Sync · Trial editor · Access
 //
-// The app never edits balances. Corrections happen on Treasury's Sheet.
+// The app never edits balances. Corrections happen on Treasury's Sheet. The
+// trial editor (enrichment-trial.js) is a separate sandbox.
+
+import { renderTrialEditor } from './enrichment-trial.js';
 
 let container = null;
 let treasuryRole = null;          // 'owner' | 'treasury'
-let tView = 'all';                // 'all' | 'sync' | 'access'
+let tView = 'all';                // 'all' | 'sync' | 'trial' | 'access'
 let tSearch = '';
 let tRows = null;
 
@@ -116,6 +119,7 @@ function renderTreasuryTop() {
       <div class="sort-toggle sort-toggle-3">
         <button type="button" class="sort-btn ${tView === 'all' ? 'active' : ''}" data-enr-view="all">All</button>
         <button type="button" class="sort-btn ${tView === 'sync' ? 'active' : ''}" data-enr-view="sync">Sync</button>
+        <button type="button" class="sort-btn ${tView === 'trial' ? 'active' : ''}" data-enr-view="trial">Trial editor</button>
         <button type="button" class="sort-btn ${tView === 'access' ? 'active' : ''}" data-enr-view="access">Access</button>
       </div>
     </div>
@@ -127,6 +131,7 @@ function renderTreasuryTop() {
   }));
   if (tView === 'all') loadAll();
   else if (tView === 'sync') loadSync();
+  else if (tView === 'trial') renderTrialEditor(document.getElementById('enr-body'), { api, esc, money, errBox, fmtDate });
   else loadAccess();
 }
 

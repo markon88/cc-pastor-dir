@@ -1267,3 +1267,16 @@ html, body {
 .enr-inline-form { display: flex; gap: 8px; align-items: center; margin-top: 6px; }
 .enr-inline-form .search-input { flex: 1; margin: 0; }
 .enr-inline-error { color: var(--red); font-size: 13px; }
+
+/* Trial editor */
+.enrt-banner { background: var(--amber-bg); border: 1px solid var(--amber); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.4; }
+.enrt-year { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.enrt-year .search-input { width: auto; min-width: 110px; }
+.enrt-person { width: 100%; font: inherit; color: inherit; text-align: left; background: none; border-width: 0 0 1px; }
+.enrt-btns .support-btn + .support-btn { margin-top: 10px; }
+.enrt-person .item-name, .enrt-person .item-sub { display: block; }
+.enrt-name { font-size: 20px; font-weight: 700; }
+.enrt-num { text-align: right !important; font-variant-numeric: tabular-nums; }
+.enrt-neg { color: var(--red); }
+.enrt-spend { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
+.enrt-void > span:first-child { text-decoration: line-through; color: var(--text-sub); }
