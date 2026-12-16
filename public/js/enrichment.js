@@ -55,6 +55,20 @@ const ceuYears = row => Object.entries(row.years ?? {})
 const ceuLabel = v => (v === true ? 'Documented' : v === false ? 'Not documented yet' : 'Not recorded');
 const ceuClass = v => (v === true ? 'enr-pill-ok' : v === false ? 'enr-pill-warn' : '');
 
+// The parts of My Enrichment below the balance. Shared with the trial
+// editor's pastor preview so the two always match.
+const pastorSections = ({ contactEmail, rules }) => `
+    ${contactEmail ? `<div class="detail-cta-row"><a class="support-btn" href="mailto:${esc(contactEmail)}?subject=${encodeURIComponent('Professional Enrichment question')}">Email Treasury with a question</a></div>` : ''}
+    <div class="support-section">
+      <div class="support-section-title">Submit a request</div>
+      <p class="support-section-desc">Your CEU screenshot and your yearly spend-or-accrue request go in through Laserfiche. Choose <strong>Start Process</strong>, then search for <strong>Professional Enrichment Funds Application</strong>.</p>
+      <div class="detail-cta-row"><a class="support-btn" href="${LASERFICHE_URL}" target="_blank" rel="noopener">Open Laserfiche Forms</a></div>
+    </div>
+    <div class="support-section">
+      <div class="support-section-title">How the fund works</div>
+      <div class="enr-rules">${esc(rules)}</div>
+    </div>`;
+
 // ── My Enrichment ────────────────────────────────────────────────────────────
 export async function renderMyEnrichmentView(el) {
   el.innerHTML = `
@@ -85,23 +99,10 @@ export async function renderMyEnrichmentView(el) {
       </div>
     </div>`;
 
-  const contact = data.contactEmail
-    ? `<a class="support-btn" href="mailto:${esc(data.contactEmail)}?subject=${encodeURIComponent('Professional Enrichment question')}">Email Treasury with a question</a>`
-    : '';
-
   body.innerHTML = `
     ${data.rows.map(card).join('')}
     <p class="support-section-desc">Last updated from Treasury: ${esc(fmtDate(data.lastSyncedAt))}. Balances are kept by Treasury; this page only shows them.</p>
-    ${contact ? `<div class="detail-cta-row">${contact}</div>` : ''}
-    <div class="support-section">
-      <div class="support-section-title">Submit a request</div>
-      <p class="support-section-desc">Your CEU screenshot and your yearly spend-or-accrue request go in through Laserfiche. Choose <strong>Start Process</strong>, then search for <strong>Professional Enrichment Funds Application</strong>.</p>
-      <div class="detail-cta-row"><a class="support-btn" href="${LASERFICHE_URL}" target="_blank" rel="noopener">Open Laserfiche Forms</a></div>
-    </div>
-    <div class="support-section">
-      <div class="support-section-title">How the fund works</div>
-      <div class="enr-rules">${esc(data.rules)}</div>
-    </div>
+    ${pastorSections(data)}
   `;
 }
 
@@ -131,7 +132,7 @@ function renderTreasuryTop() {
   }));
   if (tView === 'all') loadAll();
   else if (tView === 'sync') loadSync();
-  else if (tView === 'trial') renderTrialEditor(document.getElementById('enr-body'), { api, esc, money, errBox, fmtDate });
+  else if (tView === 'trial') renderTrialEditor(document.getElementById('enr-body'), { api, esc, money, errBox, fmtDate, pastorSections, ceuLabel, ceuClass });
   else loadAccess();
 }
 

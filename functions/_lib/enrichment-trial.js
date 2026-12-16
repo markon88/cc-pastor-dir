@@ -3,7 +3,8 @@
 //
 // UNCONFIRMED: these are the rules as Mark understands them; Treasury has not
 // signed off yet. Keep the results inside the trial until they do.
-//   • 2 CEUs in a year add that year's benefit ($500 through 2026, $650 after).
+//   • Completing the year's 2 CEUs (yes or no; one earns nothing) adds
+//     that year's benefit ($500 through 2026, $650 after).
 //   • What carries into a year is capped at the previous four years' benefits
 //     (2027 $2,000 · 2028 $2,150 · … · 2031 on $2,600). The excess is lost.
 //   • 2026 begins from the balance Treasury already has, which includes that
@@ -28,8 +29,8 @@ export function carryCap(year, rules) {
   return sum;
 }
 
-// ceus: { 2027: 2, … } · spent: { 2027: cents, … }
-// → { 2027: { carriedIn, lost, added, spent, balance, cap, ceus }, … }
+// ceus: { 2027: 2, … } (stored as a count, 0 or CEUS_NEEDED) · spent: { 2027: cents, … }
+// → { 2027: { carriedIn, lost, added, spent, balance, cap, ceus: true|false }, … }
 export function computeYears(openingCents, ceus, spent, rules) {
   const out = {};
   const used2026 = spent[FIRST_YEAR] ?? 0;
@@ -38,11 +39,11 @@ export function computeYears(openingCents, ceus, spent, rules) {
   for (let year = CEU_YEAR; year <= LAST_YEAR; year++) {
     const cap = carryCap(year, rules);
     const carriedIn = Math.min(prev, cap);      // a negative balance carries in full
-    const n = ceus[year] ?? 0;
-    const added = n >= CEUS_NEEDED ? benefitFor(year, rules) : 0;
+    const done = (ceus[year] ?? 0) >= CEUS_NEEDED;
+    const added = done ? benefitFor(year, rules) : 0;
     const used = spent[year] ?? 0;
     const balance = carriedIn + added - used;
-    out[year] = { carriedIn, lost: prev - carriedIn, added, spent: used, balance, cap, ceus: n };
+    out[year] = { carriedIn, lost: prev - carriedIn, added, spent: used, balance, cap, ceus: done };
     prev = balance;
   }
   return out;

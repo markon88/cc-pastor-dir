@@ -123,16 +123,17 @@ const ACTIONS = {
     ]);
   },
 
-  async ceus(db, { id, year, ceus }, by) {
+  async ceus(db, { id, year, done }, by) {
     const p = await person(db, id);
     if (!validCeuYear(year)) throw new Invalid(`CEUs count from ${CEU_YEAR} to ${LAST_YEAR}`);
-    if (!Number.isInteger(ceus) || ceus < 0 || ceus > CEUS_NEEDED) throw new Invalid(`CEUs must be 0 to ${CEUS_NEEDED}`);
+    if (typeof done !== 'boolean') throw new Invalid('CEUs must be yes or no');
     const old = await db.prepare('SELECT ceus FROM enrichment_trial_ceus WHERE person_id = ? AND year = ?').bind(p.id, year).first();
-    if ((old?.ceus ?? 0) === ceus) return;
+    const was = (old?.ceus ?? 0) >= CEUS_NEEDED;
+    if (was === done) return;
     await db.batch([
       db.prepare('INSERT INTO enrichment_trial_ceus (person_id, year, ceus) VALUES (?, ?, ?) ON CONFLICT(person_id, year) DO UPDATE SET ceus = excluded.ceus')
-        .bind(p.id, year, ceus),
-      logStmt(db, p.id, `${year} CEUs ${old?.ceus ?? 0} → ${ceus}`, by),
+        .bind(p.id, year, done ? CEUS_NEEDED : 0),
+      logStmt(db, p.id, `${year} CEUs marked ${done ? 'completed' : 'not completed'}`, by),
     ]);
   },
 

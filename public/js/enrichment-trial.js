@@ -5,16 +5,18 @@
 let state = null;
 let year = null;
 let openId = null;      // person being edited, 'new', or null for the list
+let previewing = false; // showing openId's page as the pastor would see it
+let settings = null;    // rules text and contact email, for the preview
 let search = '';
 let layout = localStorage.getItem('enrt-layout') === 'grid' ? 'grid' : 'list';
 let sort = { key: 'name', dir: 1 };   // spreadsheet view
-let body, h;            // h = helpers from enrichment.js { api, esc, money, errBox, fmtDate }
+let body, h;            // h = helpers from enrichment.js { api, esc, money, errBox, fmtDate, pastorSections, ceuLabel, ceuClass }
 
 export async function renderTrialEditor(el, helpers) {
   body = el;
   h = helpers;
   try {
-    state = await h.api('/treasury/trial');
+    [state, settings] = await Promise.all([h.api('/treasury/trial'), h.api('/treasury/settings')]);
   } catch (err) {
     body.innerHTML = h.errBox(err.message);
     return;
@@ -96,8 +98,9 @@ function draw() {
     <div class="enrt-banner"><strong>Trial only.</strong> Nothing here changes the Sheet, the All tab, or what pastors see. The fund rules are still waiting on Treasury's confirmation.</div>`;
   if (openId === 'new') return drawNew(banner);
   const p = openId && state.people.find(x => x.id === openId);
-  if (p) return drawPerson(banner, p);
+  if (p) return previewing ? drawPreview(p) : drawPerson(banner, p);
   openId = null;
+  previewing = false;
   if (!state.people.length) return drawStart(banner);
   drawPeople(banner);
 }
@@ -106,7 +109,7 @@ function drawStart(banner) {
   body.innerHTML = `${banner}
     <div class="support-section">
       <div class="support-section-title">What if the app were the record?</div>
-      <p class="support-section-desc">Treasury would enter two things: CEUs completed and money spent. The app would work out accruals, the cap and each year's carryover, and keep a history of who changed what.</p>
+      <p class="support-section-desc">Treasury would enter two things: whether the CEUs were completed, and money spent. The app would work out accruals, the cap and each year's carryover, and keep a history of who changed what.</p>
       <div class="detail-cta-row enrt-btns">
         <button type="button" class="support-btn" data-start="copy">Start with the current 2026 balances</button>
         <button type="button" class="support-btn support-btn-alt" data-start="sample">Start with made-up people</button>
@@ -128,7 +131,7 @@ function wireYear() {
 
 const fromLabel = () => (hasCeus() ? `From ${year - 1}` : 'Starting balance');
 
-const ceuPill = n => n === null ? '' : `<span class="enr-pill ${n >= state.ceusNeeded ? 'enr-pill-ok' : 'enr-pill-warn'}">${n} of ${state.ceusNeeded} CEUs</span>`;
+const ceuPill = done => (done === null ? '' : `<span class="enr-pill ${done ? 'enr-pill-ok' : 'enr-pill-warn'}">${done ? 'CEUs ✓' : 'No CEUs'}</span>`);
 
 // People ─────────────────────────────────────────────────────────────────────
 function summaryHtml() {
@@ -139,7 +142,7 @@ function summaryHtml() {
       <tr><th>Added in ${year}</th><th>Spent</th><th>Over cap, lost</th><th>Total balance</th></tr>
       <tr><td>${h.money(sum('added'))}</td><td>${h.money(sum('spent'))}</td><td>${h.money(sum('lost'))}</td><td><strong>${h.money(sum('balance'))}</strong></td></tr>
     </table>
-    <p class="support-section-desc">${hasCeus() ? `${cols.filter(y => y.ceus >= state.ceusNeeded).length} of ${cols.length} people have their ${year} CEUs. ` : `${year} starts from the balance Treasury already has, so only add spending that isn't in it yet. `}${cols.filter(y => y.balance < 0).length} have a balance below zero.</p>`;
+    <p class="support-section-desc">${hasCeus() ? `${cols.filter(y => y.ceus).length} of ${cols.length} people have their ${year} CEUs. ` : `${year} starts from the balance Treasury already has, so only add spending that isn't in it yet. `}${cols.filter(y => y.balance < 0).length} have a balance below zero.</p>`;
 }
 
 function drawPeople(banner) {
@@ -161,7 +164,7 @@ function drawPeople(banner) {
     <div class="enrt-panels">
     <div class="support-section">
       <div class="support-section-title">Rules used in this trial</div>
-      <p class="support-section-desc">${state.ceusNeeded} CEUs add the yearly benefit. The most that can carry into a year is the benefits of the ${r.capYears} years before it: ${h.money(cap)} for ${capYear}. Anything over that is lost. Change the numbers to see the effect on everyone.</p>
+      <p class="support-section-desc">Completing the year's ${state.ceusNeeded} CEUs adds the yearly benefit. The most that can carry into a year is the benefits of the ${r.capYears} years before it: ${h.money(cap)} for ${capYear}. Anything over that is lost. Change the numbers to see the effect on everyone.</p>
       <label class="support-section-desc" for="enrt-benefit">Yearly benefit from ${state.ceuYear} ($500 before that)</label>
       <input type="text" inputmode="decimal" id="enrt-benefit" class="search-input" value="${dollars(r.benefitCents)}">
       <label class="support-section-desc" for="enrt-capyears">Years that can accumulate</label>
@@ -216,7 +219,7 @@ const wireOpen = () => $('enrt-list').querySelectorAll('[data-person]').forEach(
 }));
 
 // Spreadsheet ────────────────────────────────────────────────────────────────
-// CEUs are typed in, spending is added from the Spent cell; the rest is worked out. Cells are updated in
+// CEUs are ticked, spending is added from the Spent cell; the rest is worked out. Cells are updated in
 // place after a save so typing is never interrupted.
 const GRID = [
   { key: 'name', label: () => 'Name' },
@@ -236,14 +239,14 @@ function drawGrid(people) {
   const rank = p => (col.value ? col.value(p.years[year]) : p.years[year][col.key]);
   const rows = [...people].sort((a, b) => sort.dir * (sort.key === 'name' ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
   $('enrt-list').innerHTML = `
-    <p class="support-section-desc">${hasCeus() ? 'Type in the CEUs column; Enter moves down, and each cell saves when you leave it. ' : ''}Tap a Spent amount to add spending. Tap a name for details and history.</p>
+    <p class="support-section-desc">${hasCeus() ? 'Tick CEUs when both are completed; it saves right away. ' : ''}Tap a Spent amount to add spending. Tap a name for details and history.</p>
     <div class="enrt-grid-wrap">
       <table class="enrt-grid">
         <thead><tr>${gridCols().map(c => `<th aria-sort="${sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${c.key}">${c.label()}${sort.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
         <tbody>${rows.map(p => `
           <tr data-row="${p.id}">${gridCols().map(c => {
             if (c.key === 'name') return `<th scope="row"><button type="button" data-person="${p.id}">${h.esc(p.name)}</button></th>`;
-            if (c.key === 'ceus') return `<td class="enrt-edit"><input type="text" inputmode="numeric" autocomplete="off" data-cell="ceus" aria-label="${h.esc(p.name)}, ${year} CEUs"></td>`;
+            if (c.key === 'ceus') return `<td class="enrt-edit enrt-check"><label><input type="checkbox" data-cell="ceus" aria-label="${h.esc(p.name)}, ${year} CEUs completed"></label></td>`;
             if (c.key === 'spent') return `<td class="enrt-edit"><button type="button" data-cell="spent" title="Add spending"><span></span> +</button></td>`;
             return `<td data-calc="${c.key}"></td>`;
           }).join('')}</tr>`).join('')}</tbody>
@@ -261,7 +264,6 @@ function drawGrid(people) {
 }
 
 const cellPerson = el => state.people.find(p => p.id === Number(el.closest('tr').dataset.row));
-const savedCeus = input => String(cellPerson(input)?.years[year].ceus ?? '');
 
 function refreshGrid() {
   const grid = body.querySelector('.enrt-grid');
@@ -276,7 +278,7 @@ function refreshGrid() {
       td.classList.toggle('enrt-neg', v < 0);
     });
     const ceus = tr.querySelector('[data-cell="ceus"]');
-    if (ceus && ceus !== document.activeElement && !ceus.dataset.pending) ceus.value = savedCeus(ceus);
+    if (ceus && !ceus.dataset.pending) ceus.checked = y.ceus;
     tr.querySelector('[data-cell="spent"] span').textContent = h.money(y.spent);
   });
   $('enrt-summary').innerHTML = summaryHtml();
@@ -290,33 +292,28 @@ function moveFrom(cell, step) {
   if (next) next.focus(); else cell.blur();
 }
 
-function wireCeus(input) {
-  input.addEventListener('focus', () => input.select());
-  input.addEventListener('blur', () => { if (!input.dataset.pending) input.value = savedCeus(input); });
-  input.addEventListener('keydown', e => {
-    if (e.key === 'Enter') { e.preventDefault(); moveFrom(input, e.shiftKey ? -1 : 1); }
-    else if (e.key === 'ArrowDown') { e.preventDefault(); moveFrom(input, 1); }
-    else if (e.key === 'ArrowUp') { e.preventDefault(); moveFrom(input, -1); }
-    else if (e.key === 'Escape') { input.value = savedCeus(input); input.select(); }
+function wireCeus(box) {
+  box.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); moveFrom(box, e.shiftKey ? -1 : 1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); moveFrom(box, 1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); moveFrom(box, -1); }
   });
-  input.addEventListener('change', () => saveCeus(input));
+  box.addEventListener('change', () => saveCeus(box));
 }
 
-async function saveCeus(input) {
-  const p = cellPerson(input);
-  const typed = input.value.trim();
-  if (!p || typed === savedCeus(input)) return;
+async function saveCeus(box) {
+  const p = cellPerson(box);
+  if (!p) return;
   const token = String(Date.now() + Math.random());
-  input.dataset.pending = token;
-  const payload = { action: 'ceus', id: p.id, year, ceus: typed === '' ? 0 : Number(typed) };
+  box.dataset.pending = token;
   let message, ms;
   try {
-    message = await post(payload) ? `Saved ${p.name}` : 'No changes to save';
+    message = await post({ action: 'ceus', id: p.id, year, done: box.checked }) ? `Saved ${p.name}` : 'No changes to save';
   } catch (err) {
     message = `${p.name} not saved: ${err.message}`;
     ms = 7000;
   }
-  if (input.dataset.pending === token) delete input.dataset.pending;
+  if (box.dataset.pending === token) delete box.dataset.pending;
   refreshGrid();
   toast(message, ms);
 }
@@ -405,7 +402,8 @@ function drawNew(banner) {
 // A year as a checkbook register: where it began, then each entry with the
 // balance after it. CEUs carry no date, so the benefit sits at the top, which
 // is also how the fund math treats it. Voided entries show but don't count.
-function registerHtml(p) {
+// forPastor: no Void links, and voided entries left out.
+function registerHtml(p, forPastor = false) {
   const y = p.years[year];
   let balance = y.carriedIn + y.lost;
   const bal = () => `<td class="enrt-num ${balance < 0 ? 'enrt-neg' : ''}">${h.money(balance)}</td>`;
@@ -414,7 +412,7 @@ function registerHtml(p) {
     return `<tr class="${cls}"><td>${date}</td><td>${what}</td><td class="enrt-num">${h.money(cents)}</td>${cls ? '<td></td>' : bal()}</tr>`;
   };
   const day = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-  const spending = p.spending.filter(s => s.spent_on.startsWith(String(year)));
+  const spending = p.spending.filter(s => s.spent_on.startsWith(String(year)) && !(forPastor && s.voided_at));
   const isThisYear = year === new Date().getFullYear();
   return `
     <table class="enrt-register">
@@ -423,7 +421,7 @@ function registerHtml(p) {
         <tr class="enrt-reg-start"><td></td><td>${fromLabel()}</td><td></td>${bal()}</tr>
         ${y.lost > 0 ? line('', `Over the ${h.money(y.cap)} carry-in cap, lost`, -y.lost) : ''}
         ${y.added ? line('', `Added for ${year} CEUs`, y.added) : ''}
-        ${spending.map(s => line(day(s.spent_on), `<span class="enrt-what">${h.esc(s.note || 'No description')}</span> ${s.voided_at
+        ${spending.map(s => line(day(s.spent_on), `<span class="enrt-what">${h.esc(s.note || 'No description')}</span> ${forPastor ? '' : s.voided_at
           ? '<span class="enr-pill">Voided</span>'
           : `<button type="button" class="enrt-void-btn" data-void="${s.id}" aria-label="Void ${h.esc(s.note || 'this entry')}">Void</button>`}`,
           -s.amount_cents, s.voided_at ? 'enrt-void' : '')).join('')}
@@ -433,11 +431,38 @@ function registerHtml(p) {
     ${spending.length ? '' : '<p class="support-section-desc">Nothing spent yet.</p>'}`;
 }
 
+// My Enrichment as this person would see it if the trial were the record.
+function drawPreview(p) {
+  const y = p.years[year];
+  body.innerHTML = `
+    <div class="enrt-banner"><strong>Preview.</strong> What ${h.esc(p.name)} would see, using the trial's numbers. They see nothing from the trial now.</div>
+    <div><button type="button" class="support-btn support-btn-alt msg-row-btn" id="enrt-back">‹ Back to the editor</button></div>
+    ${yearPicker()}
+    <div class="enrt-preview">
+      <div class="view-title">My Enrichment</div>
+      <div class="support-section">
+        <div class="enr-balance-label">Balance · ${year}</div>
+        <div class="enr-balance">${h.money(y.balance)}</div>
+        ${hasCeus() ? `<div class="enr-facts"><div><span class="enr-fact-label">${year} CEUs</span> <span class="enr-pill ${h.ceuClass(y.ceus)}">${h.ceuLabel(y.ceus)}</span></div></div>` : ''}
+      </div>
+      <div class="support-section">
+        <div class="support-section-title">${year} activity</div>
+        ${registerHtml(p, true)}
+      </div>
+      <p class="support-section-desc">Balances are kept by Treasury; this page only shows them.</p>
+      ${h.pastorSections(settings)}
+    </div>`;
+  $('enrt-back').addEventListener('click', () => { previewing = false; draw(); });
+  wireYear();
+  $('main-content')?.scrollTo?.(0, 0);
+}
+
 function drawPerson(banner, p) {
   const y = p.years[year];
 
   body.innerHTML = `${banner}${backBtn}
     <div class="enrt-name">${h.esc(p.name)}</div>
+    <div><button type="button" class="support-btn msg-row-btn" id="enrt-preview">See what they would see</button></div>
     ${yearPicker()}
     <div class="support-section">
       <div class="support-section-title">${year} register</div>
@@ -456,26 +481,20 @@ function drawPerson(banner, p) {
       <div class="detail-cta-row"><button type="button" class="support-btn" id="enrt-spend">Add spending</button></div>
     </div>
     ${hasCeus() ? `<div class="support-section">
-      <div class="support-section-title">${year} CEUs completed</div>
+      <div class="support-section-title">${year} CEUs completed?</div>
       <div class="sort-toggle">
-        ${Array.from({ length: state.ceusNeeded + 1 }, (_, n) => `<button type="button" class="sort-btn ${y.ceus === n ? 'active' : ''}" data-ceus="${n}" aria-pressed="${y.ceus === n}">${n}</button>`).join('')}
+        ${[[true, 'Yes'], [false, 'No']].map(([v, label]) => `<button type="button" class="sort-btn ${y.ceus === v ? 'active' : ''}" data-ceus="${v}" aria-pressed="${y.ceus === v}">${label}</button>`).join('')}
       </div>
     </div>` : ''}
-    <div class="support-section">
-      <div class="support-section-title">What ${h.esc(p.name)} would see</div>
-      <div class="enr-balance-label">Balance · ${year}</div>
-      <div class="enr-balance">${h.money(y.balance)}</div>
-      <div>${ceuPill(y.ceus)}</div>
-      <p class="support-section-desc">If the app were the record, this would update the moment Treasury saves.</p>
-    </div>
     <div class="support-section"><div class="support-section-title">Details</div>${personForm(p)}</div>
     <div class="support-section"><div class="support-section-title">History</div>${historyHtml(state.log.filter(l => l.person_id === p.id))}</div>`;
 
   wireBack();
   wireYear();
+  $('enrt-preview').addEventListener('click', () => { previewing = true; draw(); });
   savePerson(p.id);
   body.querySelectorAll('[data-ceus]').forEach(b => b.addEventListener('click', () =>
-    change(b, { action: 'ceus', id: p.id, year, ceus: Number(b.dataset.ceus) }, `${year} CEUs saved`)));
+    change(b, { action: 'ceus', id: p.id, year, done: b.dataset.ceus === 'true' }, `${year} CEUs saved`)));
   body.querySelectorAll('[data-void]').forEach(b => confirmTap(b, () =>
     change(b, { action: 'void', spendingId: Number(b.dataset.void) }, 'Spending voided')));
   $('enrt-spend').addEventListener('click', e => {
@@ -496,7 +515,7 @@ function exportCsv() {
     ['NAME', 'EMAIL', `${first} BALANCE`, ...cols.flatMap(y => [`${y} BALANCE`, `${y} CEU COMPLETED`]), 'MAX BALANCE'].map(cell),
     ...state.people.map(p => [
       text(p.name), text(p.email ?? ''), cell(dollars(p.years[first].balance)),
-      ...cols.flatMap(y => [cell(dollars(p.years[y].balance)), cell(p.years[y].ceus >= state.ceusNeeded ? 'TRUE' : 'FALSE')]),
+      ...cols.flatMap(y => [cell(dollars(p.years[y].balance)), cell(p.years[y].ceus ? 'TRUE' : 'FALSE')]),
       cell(dollars(p.years[Math.max(year, state.ceuYear)].cap)),
     ]),
   ];

@@ -1299,14 +1299,10 @@ html, body {
 .enrt-grid tbody th button { color: var(--primary); max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
 .enrt-grid td.enrt-neg { color: var(--red); }
 .enrt-grid td.enrt-edit { padding: 0; background: var(--amber-bg); }
-.enrt-edit input { width: 100%; min-width: 56px; box-sizing: border-box; padding: 8px 10px; border: 2px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: right; outline: none; }
-.enrt-edit input:focus { border-color: var(--primary); background: var(--surface); }
-.enrt-edit input[data-pending] { color: var(--text-sub); }
 @media (min-width: 900px) {
   #app:has(.enrt-grid) { max-width: none; }
   .enrt-grid tbody th button { max-width: 320px; }
-  .enrt-edit input { font-size: 14px; }
-  .support-body:has(.enrt-grid) .enrt-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+    .support-body:has(.enrt-grid) .enrt-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
   .support-body:has(.enrt-grid) .enrt-btns { display: flex; gap: 10px; }
   .support-body:has(.enrt-grid) .enrt-btns .support-btn { width: auto; margin-top: 0; }
 }
@@ -1331,3 +1327,9 @@ html, body {
 .enrt-register td.enrt-neg, .enrt-register tfoot td.enrt-neg { color: var(--red); }
 .enrt-void .enrt-what, .enrt-void .enrt-num { text-decoration: line-through; color: var(--text-sub); }
 .enrt-void-btn { font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; padding: 4px 6px; margin: -4px 0; cursor: pointer; text-decoration: underline; }
+
+/* Trial editor, preview of the pastor's page */
+.enrt-preview { display: flex; flex-direction: column; gap: 24px; border: 2px dashed var(--border); border-radius: 12px; padding: 16px; }
+.enrt-grid .enrt-check { text-align: center; }
+.enrt-check label { display: flex; justify-content: center; padding: 8px; cursor: pointer; }
+.enrt-check input { width: 20px; height: 20px; margin: 0; accent-color: var(--primary); cursor: pointer; }
