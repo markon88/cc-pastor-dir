@@ -45,6 +45,22 @@ function cents(raw, label) {
   return c;
 }
 
+function validDate(date) {
+  const d = String(date ?? '');
+  const parsed = new Date(`${d}T00:00:00Z`);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(+parsed) || parsed.toISOString().slice(0, 10) !== d) {
+    throw new Invalid('A valid date is required');
+  }
+  if (!validYear(Number(d.slice(0, 4)))) throw new Invalid(`The date must be in ${FIRST_YEAR} to ${LAST_YEAR}`);
+  return d;
+}
+
+async function yearSpent(db, personId, year) {
+  const row = await db.prepare(`SELECT COALESCE(SUM(amount_cents), 0) AS total FROM enrichment_trial_spending
+    WHERE person_id = ? AND substr(spent_on, 1, 4) = ? AND voided_at IS NULL`).bind(personId, String(year)).first();
+  return row.total;
+}
+
 const ACTIONS = {
   // from: 'copy' (the app's current copy of the Sheet) | 'sample' (made-up people)
   async start(db, { from }, by) {
@@ -120,12 +136,7 @@ const ACTIONS = {
 
   async spend(db, { id, date, amount, note }, by) {
     const p = await person(db, id);
-    const d = String(date ?? '');
-    const parsed = new Date(`${d}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || Number.isNaN(+parsed) || parsed.toISOString().slice(0, 10) !== d) {
-      throw new Invalid('A valid date is required');
-    }
-    if (!validYear(Number(d.slice(0, 4)))) throw new Invalid(`The date must be in ${FIRST_YEAR} to ${LAST_YEAR}`);
+    const d = validDate(date);
     const c = cents(amount, 'The amount');
     if (c <= 0) throw new Invalid('The amount must be more than zero');
     const t = String(note ?? '').trim().slice(0, 300);
@@ -136,9 +147,31 @@ const ACTIONS = {
     ]);
   },
 
+  // Spreadsheet view: a new total for the year. The difference is recorded as
+  // its own entry (negative when the total went down) so the history stays
+  // whole. `was` is the total the user was looking at.
+  async spentTotal(db, { id, date, total, was }, by) {
+    const p = await person(db, id);
+    const d = validDate(date);
+    const year = d.slice(0, 4);
+    const c = String(total ?? '').trim() === '' ? 0 : cents(total, 'Spent');
+    if (c < 0) throw new Invalid('Spent can\'t be less than zero');
+    const now = await yearSpent(db, p.id, year);
+    if (now !== was) throw new Invalid(`someone else just changed it to ${usd(now)}`);
+    if (c === now) return;
+    await db.batch([
+      db.prepare('INSERT INTO enrichment_trial_spending (person_id, spent_on, amount_cents, note, entered_by) VALUES (?, ?, ?, ?, ?)')
+        .bind(p.id, d, c - now, c > now ? 'Spreadsheet entry' : 'Spreadsheet correction', by),
+      logStmt(db, p.id, `${year} spent ${usd(now)} → ${usd(c)}`, by),
+    ]);
+  },
+
   async void(db, { spendingId }, by) {
     const s = await db.prepare('SELECT * FROM enrichment_trial_spending WHERE id = ? AND voided_at IS NULL').bind(Number(spendingId) || 0).first();
     if (!s) throw new Invalid('That entry was already voided');
+    if (await yearSpent(db, s.person_id, s.spent_on.slice(0, 4)) - s.amount_cents < 0) {
+      throw new Invalid('A later correction depends on this entry. Void the correction first.');
+    }
     await db.batch([
       db.prepare("UPDATE enrichment_trial_spending SET voided_by = ?, voided_at = datetime('now') WHERE id = ?").bind(by, s.id),
       logStmt(db, s.person_id, `Voided ${usd(s.amount_cents)} from ${s.spent_on}`, by),

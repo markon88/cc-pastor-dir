@@ -1287,3 +1287,29 @@ html, body {
   opacity: 0; visibility: hidden; pointer-events: none; transition: opacity 0.2s, visibility 0.2s;
 }
 .enrt-toast.show { opacity: 1; visibility: visible; }
+
+.enrt-panels { display: flex; flex-direction: column; gap: 24px; }
+
+/* Trial editor, spreadsheet view. On a large screen it takes the full width. */
+.enrt-grid-wrap { overflow: auto; max-height: 70vh; border: 1px solid var(--border); border-radius: 8px; margin-top: 8px; }
+.enrt-grid { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; font-variant-numeric: tabular-nums; }
+.enrt-grid th, .enrt-grid td { border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 10px; text-align: right; white-space: nowrap; background: var(--surface); }
+.enrt-grid button { font: inherit; color: inherit; background: none; border: none; padding: 0; cursor: pointer; }
+.enrt-grid thead th { position: sticky; top: 0; z-index: 2; background: var(--bg); color: var(--text-sub); font-weight: 600; }
+.enrt-grid th:first-child { position: sticky; left: 0; z-index: 1; text-align: left; font-weight: 500; }
+.enrt-grid thead th:first-child { z-index: 3; }
+.enrt-grid tbody th button { color: var(--primary); max-width: 150px; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.enrt-grid td.enrt-neg { color: var(--red); }
+.enrt-grid td.enrt-edit { padding: 0; background: var(--amber-bg); }
+.enrt-edit input { width: 100%; min-width: 84px; box-sizing: border-box; padding: 8px 10px; border: 2px solid transparent; background: transparent; color: var(--text); font: inherit; font-size: 16px; text-align: right; outline: none; }
+.enrt-edit input[data-cell="ceus"] { min-width: 56px; }
+.enrt-edit input:focus { border-color: var(--primary); background: var(--surface); }
+.enrt-edit input[data-pending] { color: var(--text-sub); }
+@media (min-width: 900px) {
+  #app:has(.enrt-grid) { max-width: none; }
+  .enrt-grid tbody th button { max-width: 320px; }
+  .enrt-edit input { font-size: 14px; }
+  .support-body:has(.enrt-grid) .enrt-panels { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; }
+  .support-body:has(.enrt-grid) .enrt-btns { display: flex; gap: 10px; }
+  .support-body:has(.enrt-grid) .enrt-btns .support-btn { width: auto; margin-top: 0; }
+}

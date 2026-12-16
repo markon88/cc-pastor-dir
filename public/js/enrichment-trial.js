@@ -6,6 +6,8 @@ let state = null;
 let year = null;
 let openId = null;      // person being edited, 'new', or null for the list
 let search = '';
+let layout = localStorage.getItem('enrt-layout') === 'grid' ? 'grid' : 'list';
+let sort = { key: 'name', dir: 1 };   // spreadsheet view
 let body, h;            // h = helpers from enrichment.js { api, esc, money, errBox, fmtDate }
 
 export async function renderTrialEditor(el, helpers) {
@@ -22,24 +24,42 @@ export async function renderTrialEditor(el, helpers) {
   draw();
 }
 
+// Today when it falls in the chosen year, else that year's January 1.
+function defaultDate() {
+  const today = new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD, local
+  return today.startsWith(String(year)) ? today : `${year}-01-01`;
+}
+
 const $ = id => document.getElementById(id);
 const dollars = cents => (cents / 100).toFixed(2);
 const years = () => Array.from({ length: state.lastYear - state.firstYear + 1 }, (_, i) => state.firstYear + i);
+
+// Changes go out one at a time, in order, so an older answer can never
+// overwrite a newer one. Resolves to whether anything actually changed
+// (every real change is logged).
+let queue = Promise.resolve();
+function post(makePayload) {   // built when its turn comes, from the latest state
+  const run = queue.then(async () => {
+    const lastLog = state.log[0]?.id;
+    state = await h.api('/treasury/trial', { method: 'POST', body: makePayload() });
+    return !state.log.length || state.log[0].id !== lastLog;
+  });
+  queue = run.catch(() => {});
+  return run;
+}
 
 // Sends one change, then redraws from the server's answer.
 // `done` is the confirmation shown once the server has accepted it.
 async function change(btn, payload, done, after) {
   const label = btn.textContent;
-  const lastLog = state.log[0]?.id;
   btn.disabled = true;
   if (btn.classList.contains('support-btn')) btn.textContent = 'Saving…';
   $('enrt-error')?.remove();
   try {
-    state = await h.api('/treasury/trial', { method: 'POST', body: payload });
+    const changed = await post(() => payload);
     after?.();
     if (body.isConnected) draw();
-    // Every real change is logged, so the same latest entry means nothing changed.
-    toast(state.log.length && state.log[0].id === lastLog ? 'No changes to save' : done);
+    toast(changed ? done : 'No changes to save');
   } catch (err) {
     btn.disabled = false;
     btn.textContent = label;
@@ -48,7 +68,7 @@ async function change(btn, payload, done, after) {
 }
 
 let toastTimer = null;
-function toast(message) {
+function toast(message, ms = 3000) {
   let el = $('enrt-toast');
   if (!el) {
     document.body.insertAdjacentHTML('beforeend', '<div id="enrt-toast" class="enrt-toast" role="status"></div>');
@@ -57,7 +77,7 @@ function toast(message) {
   el.textContent = message;
   el.classList.add('show');
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
+  toastTimer = setTimeout(() => el.classList.remove('show'), ms);
 }
 
 function confirmTap(btn, run) {
@@ -106,19 +126,25 @@ function wireYear() {
 const ceuPill = n => `<span class="enr-pill ${n >= state.ceusNeeded ? 'enr-pill-ok' : 'enr-pill-warn'}">${n} of ${state.ceusNeeded} CEUs</span>`;
 
 // People ─────────────────────────────────────────────────────────────────────
-function drawPeople(banner) {
+function summaryHtml() {
   const cols = state.people.map(p => p.years[year]);
   const sum = k => cols.reduce((t, y) => t + y[k], 0);
-  const cap = cols[0].cap;
+  return `
+    <table class="enr-table">
+      <tr><th>Added in ${year}</th><th>Spent</th><th>Over cap, lost</th><th>Total balance</th></tr>
+      <tr><td>${h.money(sum('added'))}</td><td>${h.money(sum('spent'))}</td><td>${h.money(sum('lost'))}</td><td><strong>${h.money(sum('balance'))}</strong></td></tr>
+    </table>
+    <p class="support-section-desc">${cols.filter(y => y.ceus >= state.ceusNeeded).length} of ${cols.length} people have their ${year} CEUs. ${cols.filter(y => y.balance < 0).length} have a balance below zero.</p>`;
+}
+
+function drawPeople(banner) {
+  const cap = state.people[0].years[year].cap;
   const r = state.rules;
   body.innerHTML = `${banner}
     ${yearPicker()}
-    <div class="support-section">
-      <table class="enr-table">
-        <tr><th>Added in ${year}</th><th>Spent</th><th>Over cap, lost</th><th>Total balance</th></tr>
-        <tr><td>${h.money(sum('added'))}</td><td>${h.money(sum('spent'))}</td><td>${h.money(sum('lost'))}</td><td><strong>${h.money(sum('balance'))}</strong></td></tr>
-      </table>
-      <p class="support-section-desc">${cols.filter(y => y.ceus >= state.ceusNeeded).length} of ${cols.length} people have their ${year} CEUs. ${cols.filter(y => y.balance < 0).length} have a balance below zero.</p>
+    <div class="support-section" id="enrt-summary">${summaryHtml()}</div>
+    <div class="sort-toggle">
+      ${[['list', 'List'], ['grid', 'Spreadsheet']].map(([k, label]) => `<button type="button" class="sort-btn ${layout === k ? 'active' : ''}" data-layout="${k}" aria-pressed="${layout === k}">${label}</button>`).join('')}
     </div>
     <input type="search" id="enrt-search" class="search-input" placeholder="Search by name" autocomplete="off" value="${h.esc(search)}">
     <div id="enrt-list"></div>
@@ -126,6 +152,7 @@ function drawPeople(banner) {
       <button type="button" class="support-btn" id="enrt-add">Add a person</button>
       <button type="button" class="support-btn support-btn-alt" id="enrt-export">Download ${year} as CSV</button>
     </div>
+    <div class="enrt-panels">
     <div class="support-section">
       <div class="support-section-title">Rules used in this trial</div>
       <p class="support-section-desc">${state.ceusNeeded} CEUs add the yearly benefit. The most that can carry into a year is the benefits of the ${r.capYears} years before it: ${h.money(cap)} for ${year}. Anything over that is lost. Change the numbers to see the effect on everyone.</p>
@@ -137,15 +164,21 @@ function drawPeople(banner) {
     </div>
     <div class="support-section">
       <div class="support-section-title">Recent changes</div>
-      ${historyHtml(state.log.slice(0, 15), true)}
+      <div id="enrt-recent">${historyHtml(state.log.slice(0, 15), true)}</div>
     </div>
     <div class="support-section">
       <div class="support-section-title">Start over</div>
       <p class="support-section-desc">Erases everything in this trial, for every Treasury user. The Sheet and the app's real copy stay as they are.</p>
       <div class="detail-cta-row"><button type="button" class="support-btn support-btn-alt" id="enrt-reset">Erase the trial</button></div>
+    </div>
     </div>`;
 
   wireYear();
+  body.querySelectorAll('[data-layout]').forEach(b => b.addEventListener('click', () => {
+    layout = b.dataset.layout;
+    localStorage.setItem('enrt-layout', layout);
+    draw();
+  }));
   $('enrt-search').addEventListener('input', e => { search = e.target.value; drawList(); });
   $('enrt-add').addEventListener('click', () => { openId = 'new'; draw(); });
   $('enrt-export').addEventListener('click', exportCsv);
@@ -159,6 +192,7 @@ function drawPeople(banner) {
 function drawList() {
   const q = search.trim().toLowerCase();
   const people = state.people.filter(p => p.name.toLowerCase().includes(q));
+  if (layout === 'grid' && people.length) return drawGrid(people);
   $('enrt-list').innerHTML = people.map(p => {
     const y = p.years[year];
     return `
@@ -167,10 +201,120 @@ function drawList() {
         <span class="item-sub"><span class="${y.balance < 0 ? 'enrt-neg' : ''}">${h.money(y.balance)}</span> · ${ceuPill(y.ceus)}${y.lost > 0 ? ' <span class="enr-pill enr-pill-cap">Over cap</span>' : ''}</span>
       </button>`;
   }).join('') || '<p class="support-section-desc">No matches.</p>';
-  $('enrt-list').querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => {
-    openId = Number(b.dataset.person);
-    draw();
+  wireOpen();
+}
+
+const wireOpen = () => $('enrt-list').querySelectorAll('[data-person]').forEach(b => b.addEventListener('click', () => {
+  openId = Number(b.dataset.person);
+  draw();
+}));
+
+// Spreadsheet ────────────────────────────────────────────────────────────────
+// CEUs and Spent are typed in; the rest is worked out. Cells are updated in
+// place after a save so typing is never interrupted.
+const GRID = [
+  { key: 'name', label: () => 'Name' },
+  { key: 'from', label: () => `From ${year - 1}`, value: y => y.carriedIn + y.lost },
+  { key: 'lost', label: () => 'Over cap', value: y => -y.lost || 0 },
+  { key: 'ceus', label: () => 'CEUs', edit: y => String(y.ceus) },
+  { key: 'added', label: () => 'Added', value: y => y.added },
+  { key: 'spent', label: () => 'Spent', edit: y => (y.spent ? dollars(y.spent) : '') },
+  { key: 'balance', label: () => 'Balance', value: y => y.balance },
+];
+const gridCol = key => GRID.find(c => c.key === key);
+
+function drawGrid(people) {
+  const col = gridCol(sort.key);
+  const rank = p => (col.value ? col.value(p.years[year]) : p.years[year][col.key]);
+  const rows = [...people].sort((a, b) => sort.dir * (sort.key === 'name' ? a.name.localeCompare(b.name) : rank(a) - rank(b)));
+  $('enrt-list').innerHTML = `
+    <p class="support-section-desc">Type in the CEUs and Spent columns. Enter moves down, Tab moves across, Esc undoes. Each cell saves when you leave it. Tap a name for details and history.</p>
+    <div class="enrt-grid-wrap">
+      <table class="enrt-grid">
+        <thead><tr>${GRID.map(c => `<th aria-sort="${sort.key === c.key ? (sort.dir > 0 ? 'ascending' : 'descending') : 'none'}"><button type="button" data-sort="${c.key}">${c.label()}${sort.key === c.key ? (sort.dir > 0 ? ' ▲' : ' ▼') : ''}</button></th>`).join('')}</tr></thead>
+        <tbody>${rows.map(p => `
+          <tr data-row="${p.id}">${GRID.map(c => {
+            if (c.key === 'name') return `<th scope="row"><button type="button" data-person="${p.id}">${h.esc(p.name)}</button></th>`;
+            if (c.edit) return `<td class="enrt-edit"><input type="text" inputmode="decimal" autocomplete="off" data-cell="${c.key}" aria-label="${h.esc(p.name)}, ${year} ${c.label()}" placeholder="0.00"></td>`;
+            return `<td data-calc="${c.key}"></td>`;
+          }).join('')}</tr>`).join('')}</tbody>
+      </table>
+    </div>`;
+  refreshGrid();
+  wireOpen();
+  $('enrt-list').querySelectorAll('[data-sort]').forEach(b => b.addEventListener('click', () => {
+    const key = b.dataset.sort;
+    sort = { key, dir: sort.key === key ? -sort.dir : 1 };
+    drawList();
   }));
+  $('enrt-list').querySelectorAll('[data-cell]').forEach(wireCell);
+}
+
+const cellPerson = input => state.people.find(p => p.id === Number(input.closest('tr').dataset.row));
+const savedValue = input => {
+  const p = cellPerson(input);
+  return p ? gridCol(input.dataset.cell).edit(p.years[year]) : '';
+};
+
+function refreshGrid() {
+  const grid = body.querySelector('.enrt-grid');
+  if (!grid) return;
+  const byId = new Map(state.people.map(p => [p.id, p]));
+  grid.querySelectorAll('tbody tr').forEach(tr => {
+    const y = byId.get(Number(tr.dataset.row))?.years[year];
+    if (!y) return;
+    tr.querySelectorAll('[data-calc]').forEach(td => {
+      const v = gridCol(td.dataset.calc).value(y);
+      td.textContent = h.money(v);
+      td.classList.toggle('enrt-neg', v < 0);
+    });
+    tr.querySelectorAll('[data-cell]').forEach(i => {
+      if (i !== document.activeElement && !i.dataset.pending) i.value = savedValue(i);
+    });
+  });
+  $('enrt-summary').innerHTML = summaryHtml();
+  $('enrt-recent').innerHTML = historyHtml(state.log.slice(0, 15), true);
+}
+
+function wireCell(input) {
+  const move = step => {
+    const all = [...body.querySelectorAll(`[data-cell="${input.dataset.cell}"]`)];
+    const next = all[all.indexOf(input) + step];
+    if (next) next.focus(); else input.blur();
+  };
+  input.addEventListener('focus', () => input.select());
+  input.addEventListener('blur', () => { if (!input.dataset.pending) input.value = savedValue(input); });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') { e.preventDefault(); move(e.shiftKey ? -1 : 1); }
+    else if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+    else if (e.key === 'Escape') { input.value = savedValue(input); input.select(); }
+  });
+  input.addEventListener('change', () => saveCell(input));
+}
+
+async function saveCell(input) {
+  const p = cellPerson(input);
+  const typed = input.value.trim();
+  if (!p || typed === savedValue(input)) return;
+  const token = String(Date.now() + Math.random());
+  input.dataset.pending = token;
+  const y = year, date = defaultDate();
+  const payload = () => (input.dataset.cell === 'ceus'
+    ? { action: 'ceus', id: p.id, year: y, ceus: typed === '' ? 0 : Number(typed) }
+    : { action: 'spentTotal', id: p.id, date, total: typed, was: state.people.find(x => x.id === p.id)?.years[y].spent });
+  let message, ms;
+  try {
+    message = await post(payload) ? `Saved ${p.name}` : 'No changes to save';
+  } catch (err) {
+    message = `${p.name} not saved: ${err.message}`;
+    ms = 7000;
+    // Pick up whatever is there now, in case someone else changed it.
+    await (queue = queue.then(async () => { state = await h.api('/treasury/trial'); }).catch(() => {}));
+  }
+  if (input.dataset.pending === token) delete input.dataset.pending;
+  refreshGrid();
+  toast(message, ms);
 }
 
 const historyHtml = (entries, withName) => entries.map(l => {
@@ -204,8 +348,6 @@ function drawNew(banner) {
 
 function drawPerson(banner, p) {
   const y = p.years[year];
-  const today = new Date().toLocaleDateString('en-CA');   // YYYY-MM-DD, local
-  const defaultDate = today.startsWith(String(year)) ? today : `${year}-01-01`;
   const spending = p.spending.filter(s => s.spent_on.startsWith(String(year)));
   const row = (label, cents, strong) => `<tr><td>${label}</td><td class="enrt-num ${cents < 0 && strong ? 'enrt-neg' : ''}">${strong ? `<strong>${h.money(cents)}</strong>` : h.money(cents)}</td></tr>`;
 
@@ -237,7 +379,7 @@ function drawPerson(banner, p) {
           ${s.voided_at ? '<span class="enr-pill">Voided</span>' : `<button type="button" class="support-btn support-btn-alt msg-row-btn" data-void="${s.id}">Void</button>`}
         </div>`).join('') || '<p class="support-section-desc">Nothing spent yet.</p>'}
       <label class="support-section-desc" for="enrt-date">Date (the year decides which year it counts in)</label>
-      <input type="date" id="enrt-date" class="search-input" min="${state.firstYear}-01-01" max="${state.lastYear}-12-31" value="${defaultDate}">
+      <input type="date" id="enrt-date" class="search-input" min="${state.firstYear}-01-01" max="${state.lastYear}-12-31" value="${defaultDate()}">
       <label class="support-section-desc" for="enrt-amount">Amount</label>
       <input type="text" inputmode="decimal" id="enrt-amount" class="search-input" placeholder="0.00">
       <label class="support-section-desc" for="enrt-note">What it was for</label>
