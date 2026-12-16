@@ -1278,8 +1278,6 @@ html, body {
 .enrt-name { font-size: 20px; font-weight: 700; }
 .enrt-num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .enrt-neg { color: var(--red); }
-.enrt-spend { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; }
-.enrt-void > span:first-child { text-decoration: line-through; color: var(--text-sub); }
 .enrt-toast {
   position: fixed; left: 50%; bottom: calc(var(--tab-height) + env(safe-area-inset-bottom, 0px) + 16px); transform: translateX(-50%);
   z-index: 150; max-width: calc(100vw - 32px); padding: 12px 20px; border-radius: 999px;
@@ -1321,3 +1319,15 @@ html, body {
 .enrt-grid .enrt-entry .support-btn-alt { background: var(--border); color: var(--text); }
 .enrt-entry .enr-inline-error { flex-basis: 100%; }
 .enrt-entry .enr-inline-error:empty { display: none; }
+
+/* Trial editor, checkbook register */
+.enrt-register { width: 100%; border-collapse: collapse; font-size: 14px; }
+.enrt-register th, .enrt-register td { padding: 8px 8px 8px 0; text-align: left; vertical-align: top; border-bottom: 1px solid var(--border); }
+.enrt-register th { color: var(--text-sub); font-weight: 600; font-size: 13px; }
+.enrt-register td:first-child { white-space: nowrap; color: var(--text-sub); }
+.enrt-register td:nth-child(2) { overflow-wrap: anywhere; }
+.enrt-register .enrt-num { white-space: nowrap; padding-right: 0; padding-left: 8px; }
+.enrt-register tfoot td, .enrt-register tfoot td:first-child { font-weight: 700; color: var(--text); border-top: 2px solid var(--text); border-bottom: none; }
+.enrt-register td.enrt-neg, .enrt-register tfoot td.enrt-neg { color: var(--red); }
+.enrt-void .enrt-what, .enrt-void .enrt-num { text-decoration: line-through; color: var(--text-sub); }
+.enrt-void-btn { font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; padding: 4px 6px; margin: -4px 0; cursor: pointer; text-decoration: underline; }

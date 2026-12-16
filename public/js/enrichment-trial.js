@@ -402,39 +402,51 @@ function drawNew(banner) {
   savePerson(null, () => { openId = null; });
 }
 
+// A year as a checkbook register: where it began, then each entry with the
+// balance after it. CEUs carry no date, so the benefit sits at the top, which
+// is also how the fund math treats it. Voided entries show but don't count.
+function registerHtml(p) {
+  const y = p.years[year];
+  let balance = y.carriedIn + y.lost;
+  const bal = () => `<td class="enrt-num ${balance < 0 ? 'enrt-neg' : ''}">${h.money(balance)}</td>`;
+  const line = (date, what, cents, cls = '') => {
+    if (!cls) balance += cents;
+    return `<tr class="${cls}"><td>${date}</td><td>${what}</td><td class="enrt-num">${h.money(cents)}</td>${cls ? '<td></td>' : bal()}</tr>`;
+  };
+  const day = d => new Date(`${d}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  const spending = p.spending.filter(s => s.spent_on.startsWith(String(year)));
+  const isThisYear = year === new Date().getFullYear();
+  return `
+    <table class="enrt-register">
+      <thead><tr><th>Date</th><th>Description</th><th class="enrt-num">Amount</th><th class="enrt-num">Balance</th></tr></thead>
+      <tbody>
+        <tr class="enrt-reg-start"><td></td><td>${fromLabel()}</td><td></td>${bal()}</tr>
+        ${y.lost > 0 ? line('', `Over the ${h.money(y.cap)} carry-in cap, lost`, -y.lost) : ''}
+        ${y.added ? line('', `Added for ${year} CEUs`, y.added) : ''}
+        ${spending.map(s => line(day(s.spent_on), `<span class="enrt-what">${h.esc(s.note || 'No description')}</span> ${s.voided_at
+          ? '<span class="enr-pill">Voided</span>'
+          : `<button type="button" class="enrt-void-btn" data-void="${s.id}" aria-label="Void ${h.esc(s.note || 'this entry')}">Void</button>`}`,
+          -s.amount_cents, s.voided_at ? 'enrt-void' : '')).join('')}
+      </tbody>
+      <tfoot><tr><td colspan="3">${isThisYear ? 'Current balance' : `${year} balance`}</td>${bal()}</tr></tfoot>
+    </table>
+    ${spending.length ? '' : '<p class="support-section-desc">Nothing spent yet.</p>'}`;
+}
+
 function drawPerson(banner, p) {
   const y = p.years[year];
-  const spending = p.spending.filter(s => s.spent_on.startsWith(String(year)));
-  const row = (label, cents, strong) => `<tr><td>${label}</td><td class="enrt-num ${cents < 0 && strong ? 'enrt-neg' : ''}">${strong ? `<strong>${h.money(cents)}</strong>` : h.money(cents)}</td></tr>`;
 
   body.innerHTML = `${banner}${backBtn}
     <div class="enrt-name">${h.esc(p.name)}</div>
     ${yearPicker()}
     <div class="support-section">
-      <div class="support-section-title">${year} balance</div>
-      <table class="enr-table">
-        ${row(fromLabel(), y.carriedIn + y.lost)}
-        ${y.lost > 0 ? row(`Over the ${h.money(y.cap)} carry-in cap, lost`, -y.lost) : ''}
-        ${hasCeus() ? row(`Added for ${year} CEUs`, y.added) : ''}
-        ${row('Spent', -y.spent || 0)}
-        ${row('Balance', y.balance, true)}
-      </table>
+      <div class="support-section-title">${year} register</div>
+      ${registerHtml(p)}
       ${y.balance < 0 ? '<p class="support-section-desc">Below zero. The shortfall carries into the next year.</p>' : ''}
     </div>
-    ${hasCeus() ? `<div class="support-section">
-      <div class="support-section-title">${year} CEUs completed</div>
-      <div class="sort-toggle">
-        ${Array.from({ length: state.ceusNeeded + 1 }, (_, n) => `<button type="button" class="sort-btn ${y.ceus === n ? 'active' : ''}" data-ceus="${n}" aria-pressed="${y.ceus === n}">${n}</button>`).join('')}
-      </div>
-    </div>` : ''}
     <div class="support-section">
-      <div class="support-section-title">${year} spending</div>
+      <div class="support-section-title">Add spending</div>
       ${hasCeus() ? '' : '<p class="support-section-desc">Only add spending that isn\'t already in the starting balance.</p>'}
-      ${spending.map(s => `
-        <div class="enrt-spend ${s.voided_at ? 'enrt-void' : ''}">
-          <span>${h.esc(s.spent_on)} · ${h.money(s.amount_cents)}${s.note ? ` · ${h.esc(s.note)}` : ''}</span>
-          ${s.voided_at ? '<span class="enr-pill">Voided</span>' : `<button type="button" class="support-btn support-btn-alt msg-row-btn" data-void="${s.id}">Void</button>`}
-        </div>`).join('') || '<p class="support-section-desc">Nothing spent yet.</p>'}
       <label class="support-section-desc" for="enrt-date">Date (the year decides which year it counts in)</label>
       <input type="date" id="enrt-date" class="search-input" ${dateLimits()} value="${defaultDate()}">
       <label class="support-section-desc" for="enrt-amount">Amount</label>
@@ -443,6 +455,12 @@ function drawPerson(banner, p) {
       <input type="text" id="enrt-note" class="search-input" maxlength="300">
       <div class="detail-cta-row"><button type="button" class="support-btn" id="enrt-spend">Add spending</button></div>
     </div>
+    ${hasCeus() ? `<div class="support-section">
+      <div class="support-section-title">${year} CEUs completed</div>
+      <div class="sort-toggle">
+        ${Array.from({ length: state.ceusNeeded + 1 }, (_, n) => `<button type="button" class="sort-btn ${y.ceus === n ? 'active' : ''}" data-ceus="${n}" aria-pressed="${y.ceus === n}">${n}</button>`).join('')}
+      </div>
+    </div>` : ''}
     <div class="support-section">
       <div class="support-section-title">What ${h.esc(p.name)} would see</div>
       <div class="enr-balance-label">Balance · ${year}</div>
