@@ -27,17 +27,37 @@ const dollars = cents => (cents / 100).toFixed(2);
 const years = () => Array.from({ length: state.lastYear - state.firstYear + 1 }, (_, i) => state.firstYear + i);
 
 // Sends one change, then redraws from the server's answer.
-async function change(btn, payload, after) {
+// `done` is the confirmation shown once the server has accepted it.
+async function change(btn, payload, done, after) {
+  const label = btn.textContent;
+  const lastLog = state.log[0]?.id;
   btn.disabled = true;
+  if (btn.classList.contains('support-btn')) btn.textContent = 'Saving…';
   $('enrt-error')?.remove();
   try {
     state = await h.api('/treasury/trial', { method: 'POST', body: payload });
     after?.();
     if (body.isConnected) draw();
+    // Every real change is logged, so the same latest entry means nothing changed.
+    toast(state.log.length && state.log[0].id === lastLog ? 'No changes to save' : done);
   } catch (err) {
     btn.disabled = false;
+    btn.textContent = label;
     btn.closest('.support-section').insertAdjacentHTML('beforeend', `<div id="enrt-error">${h.errBox(err.message)}</div>`);
   }
+}
+
+let toastTimer = null;
+function toast(message) {
+  let el = $('enrt-toast');
+  if (!el) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="enrt-toast" class="enrt-toast" role="status"></div>');
+    el = $('enrt-toast');
+  }
+  el.textContent = message;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 3000);
 }
 
 function confirmTap(btn, run) {
@@ -71,7 +91,7 @@ function drawStart(banner) {
       <p class="support-section-desc">The first choice makes a separate trial copy of the real balances, visible only to Treasury. Choose made-up people for showing it to anyone else.</p>
     </div>`;
   body.querySelectorAll('[data-start]').forEach(b => b.addEventListener('click', () =>
-    change(b, { action: 'start', from: b.dataset.start })));
+    change(b, { action: 'start', from: b.dataset.start }, 'Trial started')));
 }
 
 const yearPicker = () => `
@@ -131,8 +151,8 @@ function drawPeople(banner) {
   $('enrt-export').addEventListener('click', exportCsv);
   $('enrt-rules').addEventListener('click', e => change(e.currentTarget, {
     action: 'rules', benefit: $('enrt-benefit').value, capYears: Number($('enrt-capyears').value),
-  }));
-  confirmTap($('enrt-reset'), () => change($('enrt-reset'), { action: 'reset' }, () => { search = ''; }));
+  }, 'Rules saved and balances recalculated'));
+  confirmTap($('enrt-reset'), () => change($('enrt-reset'), { action: 'reset' }, 'Trial erased', () => { search = ''; }));
   drawList();
 }
 
@@ -170,7 +190,7 @@ const personForm = p => `
 
 const savePerson = (id, after) => $('enrt-save').addEventListener('click', e => change(e.currentTarget, {
   action: 'person', id, name: $('enrt-name').value, email: $('enrt-email').value, opening: $('enrt-opening').value,
-}, after));
+}, id ? 'Details saved' : 'Person added', after));
 
 const backBtn = '<div><button type="button" class="support-btn support-btn-alt msg-row-btn" id="enrt-back">‹ Everyone</button></div>';
 const wireBack = () => $('enrt-back').addEventListener('click', () => { openId = null; draw(); });
@@ -238,12 +258,12 @@ function drawPerson(banner, p) {
   wireYear();
   savePerson(p.id);
   body.querySelectorAll('[data-ceus]').forEach(b => b.addEventListener('click', () =>
-    change(b, { action: 'ceus', id: p.id, year, ceus: Number(b.dataset.ceus) })));
+    change(b, { action: 'ceus', id: p.id, year, ceus: Number(b.dataset.ceus) }, `${year} CEUs saved`)));
   body.querySelectorAll('[data-void]').forEach(b => confirmTap(b, () =>
-    change(b, { action: 'void', spendingId: Number(b.dataset.void) })));
+    change(b, { action: 'void', spendingId: Number(b.dataset.void) }, 'Spending voided')));
   $('enrt-spend').addEventListener('click', e => {
     const date = $('enrt-date').value;
-    change(e.currentTarget, { action: 'spend', id: p.id, date, amount: $('enrt-amount').value, note: $('enrt-note').value },
+    change(e.currentTarget, { action: 'spend', id: p.id, date, amount: $('enrt-amount').value, note: $('enrt-note').value }, 'Spending added',
       () => { year = Number(date.slice(0, 4)); });
   });
 }
