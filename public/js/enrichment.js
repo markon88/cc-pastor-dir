@@ -3,7 +3,7 @@
 //   renderMyEnrichmentView  → profile menu "My Enrichment": your own record only
 //   renderTreasuryView      → Treasury tab: People · CEUs · How it works · Settings
 
-import { $, api, errBox, pastorPage, yearPicker } from './enrichment-shared.js';
+import { $, api, errBox, pastorPage, yearPicker, saving } from './enrichment-shared.js';
 import { renderPeople, renderCeus } from './enrichment-record.js';
 import { renderSettings } from './enrichment-settings.js';
 import { guideHtml } from './enrichment-guide.js';
@@ -58,10 +58,37 @@ export function renderTreasuryView(container, role) {
   VIEWS.find(([key]) => key === view)[2]($('enr-body'), role);
 }
 
-async function renderGuide(body) {
+let guideOffice = false;
+
+async function renderGuide(body, role) {
+  let meta, settings;
   try {
-    body.innerHTML = guideHtml(await api('/treasury/record'));
+    [meta, settings] = await Promise.all([api('/treasury/record'), api('/treasury/settings')]);
   } catch (err) {
     body.innerHTML = errBox(err.message);
+    return;
   }
+  if (!body.isConnected) return;
+  const on = settings.guideToAll;
+  body.innerHTML = `
+    <div class="support-section">
+      <div class="support-section-title">Show this page to everyone: ${on ? 'On' : 'Off'}</div>
+      <p class="support-section-desc">${on ? 'Everyone who can see their balance sees' : 'When on, everyone who can see their balance sees'} this under it on My Enrichment, but only the version that applies to them: pastors get the pastor version and office workers get the office version.${settings.visibleToAll ? '' : ' Right now nobody outside Treasury can see their balance, so it shows to no one yet. That switch is on the Settings tab.'}</p>
+      ${role === 'owner' ? `<div class="detail-cta-row"><button type="button" class="support-btn ${on ? 'support-btn-alt' : ''}" id="enr-guide-switch">${on ? 'Turn off' : 'Turn on for everyone'}</button></div>`
+        : '<p class="support-section-desc">Only the Treasury owner can change this.</p>'}
+    </div>
+    <div class="sort-toggle">
+      ${[[false, 'Pastor'], [true, 'Office']].map(([v, label]) => `<button type="button" class="sort-btn ${guideOffice === v ? 'active' : ''}" data-guide-office="${v}" aria-pressed="${guideOffice === v}">${label}</button>`).join('')}
+    </div>
+    ${guideHtml(meta, guideOffice)}`;
+  body.querySelectorAll('[data-guide-office]').forEach(b => b.addEventListener('click', () => {
+    guideOffice = b.dataset.guideOffice === 'true';
+    renderGuide(body, role);
+  }));
+  const btn = $('enr-guide-switch');
+  btn?.addEventListener('click', () => saving(btn, async () => {
+    await api('/treasury/settings', { method: 'PUT', body: { guideToAll: !on } });
+    renderGuide(body, role);
+    return on ? 'Hidden from everyone outside Treasury' : 'Everyone who sees their balance now sees their version';
+  }));
 }

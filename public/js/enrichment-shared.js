@@ -156,7 +156,7 @@ export function pastorPage(people, year, meta, { rules, contactEmail, guideToAll
       <p class="support-section-desc">Your CEU documentation and your spending requests go in through Laserfiche. Choose <strong>Start Process</strong>, then search for <strong>Professional Enrichment Funds Application</strong>.</p>
       <div class="detail-cta-row"><a class="support-btn" href="${LASERFICHE_URL}" target="_blank" rel="noopener">Open Laserfiche Forms</a></div>
     </div>
-    ${guideToAll ? `<div class="support-section"><div class="support-section-title">How your balance is worked out</div>${guideHtml(meta)}</div>` : ''}
+    ${guideToAll ? `<div class="support-section"><div class="support-section-title">How your balance is worked out</div>${guideHtml(meta, people[0].officeWorker)}</div>` : ''}
     <div class="support-section">
       <div class="support-section-title">Fund rules</div>
       <div class="enr-rules">${esc(rules)}</div>

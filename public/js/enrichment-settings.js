@@ -93,17 +93,16 @@ function wireAccrual() {
     send(() => ({ action: 'removeAccrual', year: Number(b.dataset.removeAccrual) }))(b)));
 }
 
-// What pastors see ───────────────────────────────────────────────────────────
+// What pastors see (the flow chart's switch is on How it works) ───────────────────────────────────────────────────────────
 function visibleHtml() {
-  const { visibleToAll: on, guideToAll: guide } = data.settings;
+  const { visibleToAll: on } = data.settings;
   const missing = data.record.people.filter(p => !p.email).length;
   return `
     <p class="support-section-desc"><strong>Their own balance: ${on ? 'On' : 'Off'}.</strong> ${on
       ? 'Everyone in the record sees "My Enrichment" in their profile menu, with only their own balance and transactions.'
       : 'Only the Treasury people listed below see anything. Check the numbers and emails before turning this on.'}${missing ? ` ${missing} in the record have no email, so they ${on ? 'can\'t' : 'won\'t'} see theirs.` : ''}</p>
     ${isOwner ? `<div class="detail-cta-row"><button type="button" class="support-btn ${on ? 'support-btn-alt' : ''}" id="enrs-visible">${on ? 'Turn off' : 'Turn on for everyone'}</button></div>` : ''}
-    <p class="support-section-desc"><strong>The flow chart: ${guide ? 'Shown' : 'Hidden'}.</strong> ${guide ? 'Pastors who see their balance see the "How it works" chart under it.' : 'Only Treasury sees the "How it works" chart.'}</p>
-    ${isOwner ? `<div class="detail-cta-row"><button type="button" class="support-btn support-btn-alt" id="enrs-guide">${guide ? 'Hide it from pastors' : 'Show it to pastors'}</button></div>` : ownerNote}`;
+    ${isOwner ? '' : ownerNote}`;
 }
 
 function wireVisible() {
@@ -113,11 +112,10 @@ function wireVisible() {
     draw();
     return done;
   });
-  const { visibleToAll: on, guideToAll: guide } = data.settings;
+  const { visibleToAll: on } = data.settings;
   const v = $('enrs-visible');
   if (v && on) v.addEventListener('click', () => put(v, { visibleToAll: false }, 'Pastors no longer see their balances'));
   else if (v) confirmTap(v, () => put(v, { visibleToAll: true }, 'Pastors can now see their own balances'));
-  $('enrs-guide')?.addEventListener('click', e => put(e.currentTarget, { guideToAll: !guide }, guide ? 'Flow chart hidden from pastors' : 'Pastors can see the flow chart'));
 }
 
 // Monthly backup ─────────────────────────────────────────────────────────────

@@ -80,7 +80,10 @@ function assemble(people, rules, ceus, spending, accruals, through) {
     const y = s.spent_on.slice(0, 4);
     if (!s.voided_at) p.spent[y] = (p.spent[y] ?? 0) + s.amount_cents;
   }
-  return [...byId.values()].map(({ ceus: c, spent, ...p }) => ({ ...p, years: computeYears({ ...p, ceus: c, spent }, accruals, through) }));
+  const roleYear = Math.max(thisYear(), CEU_YEAR);
+  return [...byId.values()].map(({ ceus: c, spent, ...p }) => ({
+    ...p, officeWorker: !ceusRequired(roleYear, p.ceuRules), years: computeYears({ ...p, ceus: c, spent }, accruals, through),
+  }));
 }
 
 // Numbers every screen needs, independent of any person.
